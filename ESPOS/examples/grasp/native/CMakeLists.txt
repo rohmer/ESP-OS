@@ -1,0 +1,7 @@
+cmake_minimum_required(VERSION 3.22)
+project(GraspExample LANGUAGES CXX)
+add_subdirectory("${CMAKE_CURRENT_LIST_DIR}/../../../components/grasp" grasp)
+add_executable(grasp_example main.cpp)
+target_link_libraries(grasp_example PRIVATE grasp::grasp)
+enable_testing()
+add_test(NAME GraspExample COMMAND grasp_example)

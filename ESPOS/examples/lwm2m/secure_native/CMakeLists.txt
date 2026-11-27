@@ -1,0 +1,8 @@
+cmake_minimum_required(VERSION 3.22)
+project(Lwm2mSecureExample LANGUAGES C CXX)
+if(NOT TARGET lwm2m::lwm2m)
+    add_subdirectory("${CMAKE_CURRENT_LIST_DIR}/../../../components/lwm2m" lwm2m)
+endif()
+add_executable(lwm2m_secure_example main.cpp)
+target_compile_features(lwm2m_secure_example PRIVATE cxx_std_20)
+target_link_libraries(lwm2m_secure_example PRIVATE lwm2m::lwm2m)

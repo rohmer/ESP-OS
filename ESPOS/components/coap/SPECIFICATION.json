@@ -1,0 +1,12 @@
+{
+  "name": "ESP-OS CoAP",
+  "implementation": "Original ESP-OS C++20 codec, UDP client and server",
+  "protocol": "CoAP over UDP (RFC 7252)",
+  "references": [
+    {"title": "Constrained Application Protocol", "url": "https://www.rfc-editor.org/rfc/rfc7252.html"},
+    {"title": "Block-wise transfer extension (not a session feature)", "url": "https://www.rfc-editor.org/rfc/rfc7959.html"},
+    {"title": "Observe extension (not a session feature)", "url": "https://www.rfc-editor.org/rfc/rfc7641.html"}
+  ],
+  "license": "MIT; see LICENSE.md",
+  "memory": "Grasp for library-owned dynamic storage; socket and SDK resources use provider release APIs"
+}

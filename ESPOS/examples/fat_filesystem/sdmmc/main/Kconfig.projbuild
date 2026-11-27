@@ -1,0 +1,17 @@
+menu "FAT SDMMC example"
+    config FAT_SDMMC_ENABLED
+        bool "Enable this example after reviewing board wiring"
+        default n
+    config FAT_SDMMC_CLK
+        int "SD CLK GPIO (-1 is unconfigured)"
+        range -1 60
+        default -1
+    config FAT_SDMMC_CMD
+        int "SD CMD GPIO (-1 is unconfigured)"
+        range -1 60
+        default -1
+    config FAT_SDMMC_D0
+        int "SD DAT0 GPIO (-1 is unconfigured)"
+        range -1 60
+        default -1
+endmenu

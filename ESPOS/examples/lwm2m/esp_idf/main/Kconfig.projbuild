@@ -1,0 +1,19 @@
+menu "LwM2M example"
+config LWM2M_EXAMPLE_HOST
+    string "LwM2M server hostname or IP address"
+    default "server.example.invalid"
+config LWM2M_EXAMPLE_PORT
+    int "LwM2M server UDP port"
+    range 1 65535
+    default 5683
+config LWM2M_EXAMPLE_ENDPOINT
+    string "Unique LwM2M endpoint name"
+    default "espos-device"
+config LWM2M_EXAMPLE_ALLOW_NOSEC
+    bool "Explicitly enable unencrypted NoSec for this isolated example"
+    default n
+config LWM2M_EXAMPLE_SECONDS
+    int "How long to service the example before deregistering"
+    range 5 3600
+    default 60
+endmenu

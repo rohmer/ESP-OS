@@ -1,0 +1,6 @@
+cmake_minimum_required(VERSION 3.22)
+set(EXTRA_COMPONENT_DIRS "${CMAKE_CURRENT_LIST_DIR}/../..")
+set(COMPONENTS main)
+include($ENV{IDF_PATH}/tools/cmake/project.cmake)
+project(fat_filesystem_contract)
+fatfs_create_rawflash_image(fat_ro "${CMAKE_CURRENT_LIST_DIR}/seed" FLASH_IN_PROJECT)

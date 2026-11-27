@@ -1,0 +1,45 @@
+{
+  "name": "Aspect",
+  "based_on": {
+    "repository": "https://github.com/ZekStack/phase",
+    "revision": "d6530d6038daad6ed7590382ae68fa7f75ae330b",
+    "version": "0.3.0",
+    "license": "MIT"
+  },
+  "license_sha256": "0cddf26a61cb1d6f4cb4f5b50d33f8bb024266d94d4a8ea1e2d9558b26090dd3",
+  "adaptation": "ESP-OS C++20 async application lifecycle library with Aspect naming and Grasp memory ownership.",
+  "upstream_files": [
+    {
+      "path": "src/Phase.cpp",
+      "sha256": "4413d6ab296ae0707fac0174469e3abd85ddd67150c4d55bd504e485afbb485c"
+    },
+    {
+      "path": "src/Phase.h",
+      "sha256": "09a8d1cce201ff63c5c6b372c812603cd2e4f198b7cac90497f35f0dfd088385"
+    },
+    {
+      "path": "src/internal/PhaseBuilders.inc",
+      "sha256": "907004fd56a114e33eddc33e3f412ca4a4856792bdf68781d0e98d77fec8e148"
+    },
+    {
+      "path": "src/internal/PhaseControl.inc",
+      "sha256": "d9d13897258051c06f88b64c4d2008afd1bb3adb1da0a186482ce6a62c165cda"
+    },
+    {
+      "path": "src/internal/PhaseInit.inc",
+      "sha256": "61a0e7de0351578740bcb6c6b884d9a4caf3cd6aa227d9d1b1d98ab4570763f2"
+    },
+    {
+      "path": "src/internal/PhaseRegistration.inc",
+      "sha256": "a39073d634f49fd8bac4371722179cbd3a2bf48f4099b9a2f6b922abba861e4f"
+    },
+    {
+      "path": "src/internal/PhaseRuntimeBase.inc",
+      "sha256": "c2f4a6b268434a338a4020af563fd5ccbd4bcf6d84330ff1c1aa9461b85732fd"
+    },
+    {
+      "path": "src/internal/PhaseRuntimeLifecycle.inc",
+      "sha256": "554350d2c971ba3d73f33919f0c12476424c369afc524bfd0c0fe9767e37da3a"
+    }
+  ]
+}

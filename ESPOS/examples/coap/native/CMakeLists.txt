@@ -1,0 +1,5 @@
+cmake_minimum_required(VERSION 3.22)
+project(CoapExample LANGUAGES CXX)
+add_subdirectory("${CMAKE_CURRENT_LIST_DIR}/../../../components/coap" coap)
+add_executable(coap_example main.cpp)
+target_link_libraries(coap_example PRIVATE coap::coap)

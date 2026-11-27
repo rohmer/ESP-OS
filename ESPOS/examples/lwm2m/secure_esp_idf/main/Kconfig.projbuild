@@ -1,0 +1,34 @@
+menu "Secure LwM2M example"
+choice LWM2M_SECURE_FIRST_START
+    prompt "Provisioning when no management profile is stored"
+    default LWM2M_SECURE_BOOTSTRAP
+config LWM2M_SECURE_BOOTSTRAP
+    bool "DTLS bootstrap server"
+config LWM2M_SECURE_DIRECT_PSK
+    bool "Preconfigured DTLS management server"
+endchoice
+config LWM2M_SECURE_HOST
+    string "Factory bootstrap or preconfigured management server host"
+    default "server.example.invalid"
+    help
+        Used only when no management profile is stored. Existing profiles
+        restore their own server URI; errors never trigger automatic bootstrap.
+config LWM2M_SECURE_PORT
+    int "Factory server DTLS UDP port"
+    range 1 65535
+    default 5684
+config LWM2M_SECURE_ENDPOINT
+    string "Unique endpoint name for this device"
+    default "espos-secure-device"
+config LWM2M_SECURE_SERVER_ID
+    int "Short server ID for preconfigured management mode"
+    range 1 65534
+    default 1
+    help
+        Bootstrap mode receives the management short server ID from the
+        bootstrap server. This value applies to preconfigured mode only.
+config LWM2M_SECURE_SECONDS
+    int "Service duration after registration, in seconds"
+    range 5 3600
+    default 60
+endmenu

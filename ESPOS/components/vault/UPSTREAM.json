@@ -1,0 +1,61 @@
+{
+  "name": "Vault",
+  "based_on": {
+    "repository": "https://github.com/ZekStack/knot",
+    "revision": "5cdaf86880ba15c2b2b862287c887674676e68fa",
+    "version": "0.3.0",
+    "license": "MIT"
+  },
+  "license_sha256": "0cddf26a61cb1d6f4cb4f5b50d33f8bb024266d94d4a8ea1e2d9558b26090dd3",
+  "adaptation": "ESP-OS C++20 password hashing with Vault naming and local Grasp memory ownership.",
+  "upstream_files": [
+    {
+      "path": "src/Knot.cpp",
+      "sha256": "d59ca10e9eda22b57e3fc5b56f38300815e408c41a482a5922c178866e2289ec"
+    },
+    {
+      "path": "src/Knot.h",
+      "sha256": "de15a415dc3498041f3f4b280c2e9d464292e20b70180bd8ccf778fb6bde170e"
+    },
+    {
+      "path": "src/KnotCompareOperation.cpp",
+      "sha256": "f2d93dbcfe1a73f65831572d8003f1c7477844430550f980e6e5faeacbf7bae7"
+    },
+    {
+      "path": "src/internal/KnotBase64Url.cpp",
+      "sha256": "ba6800a8c0fa3b22f9e6b94dbb2798c62951d9a0febd2bf2d5a20816e1cafc54"
+    },
+    {
+      "path": "src/internal/KnotBase64Url.h",
+      "sha256": "243c5c515a4d3a0a09e16ba8d4f3341f05373b3a0e51f13fe5555ff059dc5c85"
+    },
+    {
+      "path": "src/internal/KnotCrypto.cpp",
+      "sha256": "07309693cc7c04fa1910e8ab2d1d14af15deb286789de022f0a96c2ea8357f4d"
+    },
+    {
+      "path": "src/internal/KnotCrypto.h",
+      "sha256": "1db7eeca7003a5b6b3cf20582d091cf8fbbb2e8009b2d91fe969c8ee3a066ba4"
+    },
+    {
+      "path": "src/internal/KnotCryptoMbedTls.cpp",
+      "sha256": "e3315b6384c48d538d4b0f4b5e6a2996c313546c6a506eeca0135845dcb34298"
+    },
+    {
+      "path": "src/internal/KnotFormat.cpp",
+      "sha256": "b23d3f039459f9126c0879844633fe61e898e14ed4d590c515578c4665dfd711"
+    },
+    {
+      "path": "src/internal/KnotFormat.h",
+      "sha256": "df9d5039045525c385b91d658d303a33d263c660b22aa6ebdfa13e23c4336c73"
+    },
+    {
+      "path": "src/internal/KnotImpl.h",
+      "sha256": "9c97002997f33eac7dec7d7700b438d48ea6c3d9677ac9e980980f0046c9e66a"
+    },
+    {
+      "path": "src/internal/KnotMutex.h",
+      "sha256": "7da0c76e1653ad21409cfabfb46d47946d21b1e6f76ee1d693ad22ce4352d94e"
+    }
+  ]
+}

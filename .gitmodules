@@ -1,0 +1,3 @@
+[submodule "ESPOS/third_party/AdvancedKeyboard"]
+	path = ESPOS/third_party/AdvancedKeyboard
+	url = https://github.com/rohmer/AdvancedKeyboard.git

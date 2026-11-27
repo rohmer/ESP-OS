@@ -1,0 +1,12 @@
+espos:
+  name: freertos-wifi
+  profile: minimal
+
+wifi:
+  enabled: true
+
+lvgl:
+  enabled: false
+
+i2c: []
+drivers: []

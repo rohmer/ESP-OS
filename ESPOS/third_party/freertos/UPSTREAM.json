@@ -1,0 +1,801 @@
+{
+  "format": 1,
+  "repository": "espressif/esp-idf",
+  "repositoryUrl": "https://github.com/espressif/esp-idf",
+  "tag": "v6.1",
+  "commit": "fff9895c82d744c7237be8847347bdd1b07c6643",
+  "componentTree": "ad6f1e7c5c5b4107543fec132a945a158506ae97",
+  "sourcePath": "components/freertos",
+  "defaultKernel": "FreeRTOS-Kernel (10.5.1, ESP-IDF modified)",
+  "optionalKernel": "FreeRTOS-Kernel-SMP (11.1.0, ESP-IDF ports)",
+  "omittedPaths": [
+    "test_apps/"
+  ],
+  "localSourceChanges": [],
+  "files": [
+    {
+      "path": "CMakeLists.txt",
+      "upstreamPath": "components/freertos/CMakeLists.txt",
+      "gitBlobSha1": "23187c5c3b62b74077fad097877587cecbcc290b",
+      "sha256": "9dd7ebacbb5117cf04c5dc64cfd0e907131925db2f3cd97274c101fdc5855975",
+      "bytes": 9648
+    },
+    {
+      "path": "FreeRTOS-Kernel-SMP/event_groups.c",
+      "upstreamPath": "components/freertos/FreeRTOS-Kernel-SMP/event_groups.c",
+      "gitBlobSha1": "e1b295a0302265f581ac82a7f273754e015b737f",
+      "sha256": "54733071a66705a9bcf1fe2304b6cd46885400db2b884233ccf3f773754bef9c",
+      "bytes": 36071
+    },
+    {
+      "path": "FreeRTOS-Kernel-SMP/include/freertos/FreeRTOS.h",
+      "upstreamPath": "components/freertos/FreeRTOS-Kernel-SMP/include/freertos/FreeRTOS.h",
+      "gitBlobSha1": "b66d2c363a20d0416b467ac638ced151cbc26bac",
+      "sha256": "86d57ff72295f4e6a66c89a927c9cca63ce714164571f2ffd2d7e53f10cbd6f6",
+      "bytes": 106503
+    },
+    {
+      "path": "FreeRTOS-Kernel-SMP/include/freertos/StackMacros.h",
+      "upstreamPath": "components/freertos/FreeRTOS-Kernel-SMP/include/freertos/StackMacros.h",
+      "gitBlobSha1": "311ffceda957f4dc0a07d903135b9754d43f2251",
+      "sha256": "5dd41bcd41b233171b67603f1405ea8b31d3eda205b0f41fd0f9ccf7dfcfba7b",
+      "bytes": 1717
+    },
+    {
+      "path": "FreeRTOS-Kernel-SMP/include/freertos/atomic.h",
+      "upstreamPath": "components/freertos/FreeRTOS-Kernel-SMP/include/freertos/atomic.h",
+      "gitBlobSha1": "59893f8ad2a6508378e3e41ba7c5bf7b895650e0",
+      "sha256": "74dd555d947085e3971157a6f986c9b83ba4934e4b3975adedd50996df5b6b92",
+      "bytes": 13468
+    },
+    {
+      "path": "FreeRTOS-Kernel-SMP/include/freertos/deprecated_definitions.h",
+      "upstreamPath": "components/freertos/FreeRTOS-Kernel-SMP/include/freertos/deprecated_definitions.h",
+      "gitBlobSha1": "1a0826ec4a92486f8fc6fcc8bda6323a8a108ac3",
+      "sha256": "450b536b91480fe7666a85b6b1dc4498ae32f8c04fb8ef3a14e36a84f92c58a0",
+      "bytes": 7662
+    },
+    {
+      "path": "FreeRTOS-Kernel-SMP/include/freertos/event_groups.h",
+      "upstreamPath": "components/freertos/FreeRTOS-Kernel-SMP/include/freertos/event_groups.h",
+      "gitBlobSha1": "fb82c58cd5f791a71967fcc612e73a48667303a4",
+      "sha256": "59160adcde02562142a927cb7b5c831ec3ab1f3554ee683e1200a0de6f20586a",
+      "bytes": 36404
+    },
+    {
+      "path": "FreeRTOS-Kernel-SMP/include/freertos/list.h",
+      "upstreamPath": "components/freertos/FreeRTOS-Kernel-SMP/include/freertos/list.h",
+      "gitBlobSha1": "ae5bf67a1730324a298fc807505df8ee6c902fdf",
+      "sha256": "9c09b3ae3435361cedc6ece28e265c5eb8086c43cf6490b1a43c7edc2c2e259e",
+      "bytes": 24946
+    },
+    {
+      "path": "FreeRTOS-Kernel-SMP/include/freertos/message_buffer.h",
+      "upstreamPath": "components/freertos/FreeRTOS-Kernel-SMP/include/freertos/message_buffer.h",
+      "gitBlobSha1": "e755e71fb188a7108b537d33488f7f0e357cb927",
+      "sha256": "147eff8b3ecdc3f0011ab5be4ea548ed7ce35799e598e7dc280c72b85d8eaee5",
+      "bytes": 45006
+    },
+    {
+      "path": "FreeRTOS-Kernel-SMP/include/freertos/mpu_prototypes.h",
+      "upstreamPath": "components/freertos/FreeRTOS-Kernel-SMP/include/freertos/mpu_prototypes.h",
+      "gitBlobSha1": "a2194dfb8dc55fd8e3a1de9cb32a0a52ec92fce5",
+      "sha256": "a8f5ffc48c1894ea2fafeb1ddd9b353f7267506a3da9b7bb18ae066bd73597cd",
+      "bytes": 26296
+    },
+    {
+      "path": "FreeRTOS-Kernel-SMP/include/freertos/mpu_syscall_numbers.h",
+      "upstreamPath": "components/freertos/FreeRTOS-Kernel-SMP/include/freertos/mpu_syscall_numbers.h",
+      "gitBlobSha1": "5086b8cbb9af5c75eac9516092ab7b59e93eb6c8",
+      "sha256": "c0d660b38dbd8446b9284bbe97842dc4be040807f10d3bdfd8af4d1a6af8186d",
+      "bytes": 6004
+    },
+    {
+      "path": "FreeRTOS-Kernel-SMP/include/freertos/mpu_wrappers.h",
+      "upstreamPath": "components/freertos/FreeRTOS-Kernel-SMP/include/freertos/mpu_wrappers.h",
+      "gitBlobSha1": "f9d759ac44497b4ea2d02d2d668a46e234548484",
+      "sha256": "0449ebb3e655c0920ad2234d169d1dc5b2a5b9b094251aa90fd2d7856424d73a",
+      "bytes": 18058
+    },
+    {
+      "path": "FreeRTOS-Kernel-SMP/include/freertos/newlib-freertos.h",
+      "upstreamPath": "components/freertos/FreeRTOS-Kernel-SMP/include/freertos/newlib-freertos.h",
+      "gitBlobSha1": "d82733e72f57e124a160a3fb5e91a6ee8fc3735c",
+      "sha256": "350af7e29f9e77fe3f8b8fc64b5942d1ce9588bf696ef983cc9bd99504160d81",
+      "bytes": 2610
+    },
+    {
+      "path": "FreeRTOS-Kernel-SMP/include/freertos/picolibc-freertos.h",
+      "upstreamPath": "components/freertos/FreeRTOS-Kernel-SMP/include/freertos/picolibc-freertos.h",
+      "gitBlobSha1": "f7682a38238c8ec399a2e554c6bab438f897f88e",
+      "sha256": "b41781201d806a472d4ea33092393d8aaae55f0e29df8f25015074618c593208",
+      "bytes": 4586
+    },
+    {
+      "path": "FreeRTOS-Kernel-SMP/include/freertos/portable.h",
+      "upstreamPath": "components/freertos/FreeRTOS-Kernel-SMP/include/freertos/portable.h",
+      "gitBlobSha1": "147fe704570636be967c0f6f7e8ef032209b8283",
+      "sha256": "ab07185fb8ef7e871acd191cf6b00f347c6f99909bf887798b278f9ebec85449",
+      "bytes": 11736
+    },
+    {
+      "path": "FreeRTOS-Kernel-SMP/include/freertos/projdefs.h",
+      "upstreamPath": "components/freertos/FreeRTOS-Kernel-SMP/include/freertos/projdefs.h",
+      "gitBlobSha1": "7bfcfa6b53d6327bd92c3cbebc077c12b68f6424",
+      "sha256": "b7fc92d15e7c4a022bc6b16330daa4853469ccdd5b4c1a0e1023bee23397db10",
+      "bytes": 7495
+    },
+    {
+      "path": "FreeRTOS-Kernel-SMP/include/freertos/queue.h",
+      "upstreamPath": "components/freertos/FreeRTOS-Kernel-SMP/include/freertos/queue.h",
+      "gitBlobSha1": "aa8706906895329cdf857fc0f1f3585a5a6fd71d",
+      "sha256": "f2f461d04b15a3eddf04419be1cd3517a082d9f85206e5c8a4b9964da4377302",
+      "bytes": 69225
+    },
+    {
+      "path": "FreeRTOS-Kernel-SMP/include/freertos/semphr.h",
+      "upstreamPath": "components/freertos/FreeRTOS-Kernel-SMP/include/freertos/semphr.h",
+      "gitBlobSha1": "b6285f44bfde3b6b9200bb8231d7f8bc5dcd561d",
+      "sha256": "231bd35a0c683b7a61d4541ef5bdd3f3fbc97cbc37479ccfa8a9efefc4cf705a",
+      "bytes": 50385
+    },
+    {
+      "path": "FreeRTOS-Kernel-SMP/include/freertos/stack_macros.h",
+      "upstreamPath": "components/freertos/FreeRTOS-Kernel-SMP/include/freertos/stack_macros.h",
+      "gitBlobSha1": "e1552f62f9d2b08c920d4961543aad2b40b868e3",
+      "sha256": "f9602584cbfa2fcf8bc5b576d890783cff774b13f497f4b13807ebfafe3fa162",
+      "bytes": 8991
+    },
+    {
+      "path": "FreeRTOS-Kernel-SMP/include/freertos/stream_buffer.h",
+      "upstreamPath": "components/freertos/FreeRTOS-Kernel-SMP/include/freertos/stream_buffer.h",
+      "gitBlobSha1": "f7f2ae9b2dcaa9af744843941e6fb027421376b2",
+      "sha256": "5b2ffe62dd67b0773c58f2125b1bc055597ab630091b31e76110ecc83d9e92c8",
+      "bytes": 58656
+    },
+    {
+      "path": "FreeRTOS-Kernel-SMP/include/freertos/task.h",
+      "upstreamPath": "components/freertos/FreeRTOS-Kernel-SMP/include/freertos/task.h",
+      "gitBlobSha1": "948e2e3c4c793e0b0ffd38e0ded8bdd1e796437c",
+      "sha256": "364fc02f10d2263fcb1fe6feb25c002cdb7aadacc611268b65307cc8dfa5e0eb",
+      "bytes": 164180
+    },
+    {
+      "path": "FreeRTOS-Kernel-SMP/include/freertos/timers.h",
+      "upstreamPath": "components/freertos/FreeRTOS-Kernel-SMP/include/freertos/timers.h",
+      "gitBlobSha1": "159c271aa8d99094502a969e578e4ab99b7c5be9",
+      "sha256": "a47795998c0eed2ffc6721775e2c8e5fed3dbfb9a001c7c797c0d384bd2312ab",
+      "bytes": 65846
+    },
+    {
+      "path": "FreeRTOS-Kernel-SMP/list.c",
+      "upstreamPath": "components/freertos/FreeRTOS-Kernel-SMP/list.c",
+      "gitBlobSha1": "84ee2b8099644dfefb67a2590d61a353bf26c7e2",
+      "sha256": "98d37e025fa9c49ddfee36b09956a61c5e1659946aacaa437a1babe5a44aa72a",
+      "bytes": 10193
+    },
+    {
+      "path": "FreeRTOS-Kernel-SMP/portable/linux/include/freertos/portmacro.h",
+      "upstreamPath": "components/freertos/FreeRTOS-Kernel-SMP/portable/linux/include/freertos/portmacro.h",
+      "gitBlobSha1": "02cbdedada7ae8a02bc1660afd1c924d2705c1d2",
+      "sha256": "0c91a0a3ecfdd5947a13ba6580b729867512e8a872b6b6aca12d45e4162270e7",
+      "bytes": 14105
+    },
+    {
+      "path": "FreeRTOS-Kernel-SMP/portable/linux/port.c",
+      "upstreamPath": "components/freertos/FreeRTOS-Kernel-SMP/portable/linux/port.c",
+      "gitBlobSha1": "c3944ae970980fe35800bc2953947199762e15e6",
+      "sha256": "977551c2d80109a6b256438622846fb26ede5d84c5bbfb45d8dac79f1ab54a86",
+      "bytes": 26998
+    },
+    {
+      "path": "FreeRTOS-Kernel-SMP/portable/linux/utils/wait_for_event.c",
+      "upstreamPath": "components/freertos/FreeRTOS-Kernel-SMP/portable/linux/utils/wait_for_event.c",
+      "gitBlobSha1": "85a17ca58b0d0579ede0c9d316cbe3b85ee6ea1d",
+      "sha256": "a801eccc314d2e0b60384d3c0fee39c35802b3a973d2f00db26a9b1042be9fe1",
+      "bytes": 3068
+    },
+    {
+      "path": "FreeRTOS-Kernel-SMP/portable/linux/utils/wait_for_event.h",
+      "upstreamPath": "components/freertos/FreeRTOS-Kernel-SMP/portable/linux/utils/wait_for_event.h",
+      "gitBlobSha1": "11ef9929de1c6ceaf6e730907bbdd047c8c9bb94",
+      "sha256": "06371e78390f5922e07f40e519f29b18a3c46b1bdbb1b6255b6078657af11ce3",
+      "bytes": 1776
+    },
+    {
+      "path": "FreeRTOS-Kernel-SMP/portable/riscv/include/freertos/portmacro.h",
+      "upstreamPath": "components/freertos/FreeRTOS-Kernel-SMP/portable/riscv/include/freertos/portmacro.h",
+      "gitBlobSha1": "d63062ca520fc98fbfbb794cae2df2f844ef7bc3",
+      "sha256": "9c1ddcd80b32e47aaddb4e2ea4e70868c072f2117c78a1a475f5b660b1e5e1ef",
+      "bytes": 18480
+    },
+    {
+      "path": "FreeRTOS-Kernel-SMP/portable/riscv/port.c",
+      "upstreamPath": "components/freertos/FreeRTOS-Kernel-SMP/portable/riscv/port.c",
+      "gitBlobSha1": "621b226cdeedcd317c4e8e11987b2c9c3f768e8a",
+      "sha256": "8fa8f6359f90066646fc8d83c4433fcdce78e124819fb8176b03072ba76c70db",
+      "bytes": 21457
+    },
+    {
+      "path": "FreeRTOS-Kernel-SMP/portable/riscv/portasm.S",
+      "upstreamPath": "components/freertos/FreeRTOS-Kernel-SMP/portable/riscv/portasm.S",
+      "gitBlobSha1": "36ee48b081e6ca8be9d6f257feb622b3964a3faf",
+      "sha256": "cc85dacf24db767acf663851c0369bba48f6cfe16b945be7bcf0acaa8743d973",
+      "bytes": 5213
+    },
+    {
+      "path": "FreeRTOS-Kernel-SMP/portable/xtensa/include/freertos/portbenchmark.h",
+      "upstreamPath": "components/freertos/FreeRTOS-Kernel-SMP/portable/xtensa/include/freertos/portbenchmark.h",
+      "gitBlobSha1": "69913f28f31b1bf0f38e3d715886c5716f55bcd7",
+      "sha256": "895a64ce7aa59c78943a8a9fac91638ad6549930b4c8dca32bb12fa59a722314",
+      "bytes": 2018
+    },
+    {
+      "path": "FreeRTOS-Kernel-SMP/portable/xtensa/include/freertos/portmacro.h",
+      "upstreamPath": "components/freertos/FreeRTOS-Kernel-SMP/portable/xtensa/include/freertos/portmacro.h",
+      "gitBlobSha1": "2c59f7b57371975fd5682acfab175d64ece990e7",
+      "sha256": "1f1c6917476aa527e09cc876323d16cdd08a6acb43d6853e2e6d5fb5c6ce5c3e",
+      "bytes": 18160
+    },
+    {
+      "path": "FreeRTOS-Kernel-SMP/portable/xtensa/include/freertos/xtensa_rtos.h",
+      "upstreamPath": "components/freertos/FreeRTOS-Kernel-SMP/portable/xtensa/include/freertos/xtensa_rtos.h",
+      "gitBlobSha1": "42399b5c68f9d35c7fc89736b1486170dc935095",
+      "sha256": "0f639e1fa273a3cde445a5d5a35de24fa20523f97eb7a7c5954076ba3f8cfc26",
+      "bytes": 9439
+    },
+    {
+      "path": "FreeRTOS-Kernel-SMP/portable/xtensa/port.c",
+      "upstreamPath": "components/freertos/FreeRTOS-Kernel-SMP/portable/xtensa/port.c",
+      "gitBlobSha1": "d96180c422d20f64d2b6ffaf0d0b748f8e8c363a",
+      "sha256": "8f1997ea35ad953e72d8c026356158740fa204f9e16569323c7d7e52f433ca9e",
+      "bytes": 31551
+    },
+    {
+      "path": "FreeRTOS-Kernel-SMP/portable/xtensa/portasm.S",
+      "upstreamPath": "components/freertos/FreeRTOS-Kernel-SMP/portable/xtensa/portasm.S",
+      "gitBlobSha1": "7e41f44bfdab8342fe61069f1b2d5e50e8028ce5",
+      "sha256": "09296ceb061a21403fb1f3343312803e2ff0da04ed4fb96c4028a6b644086060",
+      "bytes": 29656
+    },
+    {
+      "path": "FreeRTOS-Kernel-SMP/portable/xtensa/readme_xtensa.txt",
+      "upstreamPath": "components/freertos/FreeRTOS-Kernel-SMP/portable/xtensa/readme_xtensa.txt",
+      "gitBlobSha1": "56dcc696569631677263bc71a13113c819075ced",
+      "sha256": "05e03bfdf8b66e68277f4b51ecd6cf41453b8ee8dc109fdb0eeae466411b3e8d",
+      "bytes": 36481
+    },
+    {
+      "path": "FreeRTOS-Kernel-SMP/portable/xtensa/xtensa_init.c",
+      "upstreamPath": "components/freertos/FreeRTOS-Kernel-SMP/portable/xtensa/xtensa_init.c",
+      "gitBlobSha1": "ed816032bd93a7e66332b1cca37ce15c0087b7a2",
+      "sha256": "90c49e55080978ed67d31ea542db264e510805fb706519af5e7af9c0e4e48d11",
+      "bytes": 1944
+    },
+    {
+      "path": "FreeRTOS-Kernel-SMP/portable/xtensa/xtensa_overlay_os_hook.c",
+      "upstreamPath": "components/freertos/FreeRTOS-Kernel-SMP/portable/xtensa/xtensa_overlay_os_hook.c",
+      "gitBlobSha1": "38258f3b7caf646b083815a48c3852c7c7a7f88f",
+      "sha256": "cba4a4eb8d489f016a41712c7b91e87b6b4ea84a0b5879a4b0c825354767d809",
+      "bytes": 2442
+    },
+    {
+      "path": "FreeRTOS-Kernel-SMP/porting_notes.md",
+      "upstreamPath": "components/freertos/FreeRTOS-Kernel-SMP/porting_notes.md",
+      "gitBlobSha1": "fda54df4838597166e4da4f7dedb1d694358e0b2",
+      "sha256": "e2cca43fe16ef48041beabd1c41a1c1f906b6522e24f647b74ea8611a9c8862b",
+      "bytes": 9324
+    },
+    {
+      "path": "FreeRTOS-Kernel-SMP/queue.c",
+      "upstreamPath": "components/freertos/FreeRTOS-Kernel-SMP/queue.c",
+      "gitBlobSha1": "9aa14d86585721d048d90c9799df01d5ae962b56",
+      "sha256": "c3094de576a6d7a047a59ace20040bad5d1c0144b31035d19ff0a081b6f56b39",
+      "bytes": 128309
+    },
+    {
+      "path": "FreeRTOS-Kernel-SMP/stream_buffer.c",
+      "upstreamPath": "components/freertos/FreeRTOS-Kernel-SMP/stream_buffer.c",
+      "gitBlobSha1": "fb8fae635160686e3df1c4290c2b071950889819",
+      "sha256": "80c941698bbf9a53bc8d8d40f791bd04b6aec3e494aff8c6e9603e309befd0ca",
+      "bytes": 75426
+    },
+    {
+      "path": "FreeRTOS-Kernel-SMP/tasks.c",
+      "upstreamPath": "components/freertos/FreeRTOS-Kernel-SMP/tasks.c",
+      "gitBlobSha1": "29e1cd988aef05a1c12efd225f07ef93cd23a0c8",
+      "sha256": "ae1a85285af3b1942c4048faef05a37bdc58418f53683f382a1177eb5cf1ee82",
+      "bytes": 352940
+    },
+    {
+      "path": "FreeRTOS-Kernel-SMP/timers.c",
+      "upstreamPath": "components/freertos/FreeRTOS-Kernel-SMP/timers.c",
+      "gitBlobSha1": "162c3d21dea95f29ee5d2dd72ae48d8d72718a24",
+      "sha256": "12a12f574ebc1c481bb6904e945d5baf71da6ffb9ccb78bba10c4b8296982f21",
+      "bytes": 56700
+    },
+    {
+      "path": "FreeRTOS-Kernel-SMP/uncrustify.cfg",
+      "upstreamPath": "components/freertos/FreeRTOS-Kernel-SMP/uncrustify.cfg",
+      "gitBlobSha1": "3f4c40cab1e92e1064a353ebacfe58e91b9f7eea",
+      "sha256": "2d6dec4b3edc4f83f2a9a10e46bea8b20e08c5a68813f0715a462838d74aa57c",
+      "bytes": 43145
+    },
+    {
+      "path": "FreeRTOS-Kernel/LICENSE.md",
+      "upstreamPath": "components/freertos/FreeRTOS-Kernel/LICENSE.md",
+      "gitBlobSha1": "9cf106272ac3b56b0c4c80218e8fc10a664ca5f4",
+      "sha256": "508a77d2e7b51d98adeed32648ad124b7b30241a8e70b2e72c99f92d8e5874d1",
+      "bytes": 1036
+    },
+    {
+      "path": "FreeRTOS-Kernel/README.md",
+      "upstreamPath": "components/freertos/FreeRTOS-Kernel/README.md",
+      "gitBlobSha1": "52d78dd7924f0e74a5a5a93ce2af3870d60796e6",
+      "sha256": "1067be4298fcea712cc9a970bd2e275c510c4fc96eda24d4ebea8ca5e87dbece",
+      "bytes": 2730
+    },
+    {
+      "path": "FreeRTOS-Kernel/event_groups.c",
+      "upstreamPath": "components/freertos/FreeRTOS-Kernel/event_groups.c",
+      "gitBlobSha1": "108061b25422fd315a26a9c4b55b583a8e7e7a20",
+      "sha256": "5e1d21a871cc23a0fa493a9aa0d50dfd43abd67b06b9bcf87d8a6904b5c03f85",
+      "bytes": 34547
+    },
+    {
+      "path": "FreeRTOS-Kernel/idf_changes.md",
+      "upstreamPath": "components/freertos/FreeRTOS-Kernel/idf_changes.md",
+      "gitBlobSha1": "0a75fa8cf8ab3682c9a1ce224bdbc20d131863ac",
+      "sha256": "920f99855c07d05fa6a2adff4142e5e7761853a2e37c533b7ea35ddcefe1b967",
+      "bytes": 10465
+    },
+    {
+      "path": "FreeRTOS-Kernel/include/freertos/FreeRTOS.h",
+      "upstreamPath": "components/freertos/FreeRTOS-Kernel/include/freertos/FreeRTOS.h",
+      "gitBlobSha1": "cc7cff29f9f364a8c564089f97d11777df3a6c85",
+      "sha256": "c0a8673fee8a75814b72fa2888c68dffb5cce2651c0ec746c6d46d2c60f9f179",
+      "bytes": 53049
+    },
+    {
+      "path": "FreeRTOS-Kernel/include/freertos/StackMacros.h",
+      "upstreamPath": "components/freertos/FreeRTOS-Kernel/include/freertos/StackMacros.h",
+      "gitBlobSha1": "12f7629491a84b933a5556da6cacadb11613bef0",
+      "sha256": "b7a909c49ec60b618f127f0156e1a26961d405b0eacc51b209a4d0b0dbf90ea5",
+      "bytes": 1736
+    },
+    {
+      "path": "FreeRTOS-Kernel/include/freertos/atomic.h",
+      "upstreamPath": "components/freertos/FreeRTOS-Kernel/include/freertos/atomic.h",
+      "gitBlobSha1": "8c7e5aedd005ee60b6e7aa8acc5a2d3564b8d7e6",
+      "sha256": "69f021e042621061a4167c381b4323a9fb380da8ff11af2942a5d8d808f28b9c",
+      "bytes": 13004
+    },
+    {
+      "path": "FreeRTOS-Kernel/include/freertos/deprecated_definitions.h",
+      "upstreamPath": "components/freertos/FreeRTOS-Kernel/include/freertos/deprecated_definitions.h",
+      "gitBlobSha1": "12804040d89d80bdcca86dce42c79088246c8c6a",
+      "sha256": "c538eb2e4a5c14f2bd98692674ac75573c14d929b4dbfa28b55c090040531a3c",
+      "bytes": 7681
+    },
+    {
+      "path": "FreeRTOS-Kernel/include/freertos/event_groups.h",
+      "upstreamPath": "components/freertos/FreeRTOS-Kernel/include/freertos/event_groups.h",
+      "gitBlobSha1": "e676da7a1e166b9578249072b95b2eef7ae153b7",
+      "sha256": "2d4c0702ca0c34d74760785830081de20e8cd7dd59e4cf7e970eed1f0610aa71",
+      "bytes": 30922
+    },
+    {
+      "path": "FreeRTOS-Kernel/include/freertos/list.h",
+      "upstreamPath": "components/freertos/FreeRTOS-Kernel/include/freertos/list.h",
+      "gitBlobSha1": "541dfbeea7f4cfa1a9df5600ca9d4a7eda797ff2",
+      "sha256": "40bcff9e08683f3bfc70e04c5fd633e1e628583ade4a917bb0e72b6f365c6016",
+      "bytes": 23991
+    },
+    {
+      "path": "FreeRTOS-Kernel/include/freertos/message_buffer.h",
+      "upstreamPath": "components/freertos/FreeRTOS-Kernel/include/freertos/message_buffer.h",
+      "gitBlobSha1": "72c18979a092c081e1a66ccdb11c8d05459cee89",
+      "sha256": "a7968291aa1bd68578a25dd98dde7a4fbe9e43cc74db71e2340a3024606842f0",
+      "bytes": 38039
+    },
+    {
+      "path": "FreeRTOS-Kernel/include/freertos/mpu_prototypes.h",
+      "upstreamPath": "components/freertos/FreeRTOS-Kernel/include/freertos/mpu_prototypes.h",
+      "gitBlobSha1": "5b9dbf54935a0108091c1d2eb4901640c666f273",
+      "sha256": "4ca17395c5381049797f976b8c8e2a136c241104a904361d4fa95e29e3ef3d84",
+      "bytes": 18242
+    },
+    {
+      "path": "FreeRTOS-Kernel/include/freertos/mpu_wrappers.h",
+      "upstreamPath": "components/freertos/FreeRTOS-Kernel/include/freertos/mpu_wrappers.h",
+      "gitBlobSha1": "638362af632abbaffa630b0caa9df539216eaec4",
+      "sha256": "eec6cee85b84dfdac1e5622d77888f8a263881d58d2f35bfcb382348dfac9888",
+      "bytes": 11112
+    },
+    {
+      "path": "FreeRTOS-Kernel/include/freertos/portable.h",
+      "upstreamPath": "components/freertos/FreeRTOS-Kernel/include/freertos/portable.h",
+      "gitBlobSha1": "1ef2aa66f5e1c89525461ab2e30c1eb3c0afee2d",
+      "sha256": "d68d9693f793c25ebbf5ed15e7a65e1d5e63a2b43cbffc6de7f9990beb6e8935",
+      "bytes": 10082
+    },
+    {
+      "path": "FreeRTOS-Kernel/include/freertos/projdefs.h",
+      "upstreamPath": "components/freertos/FreeRTOS-Kernel/include/freertos/projdefs.h",
+      "gitBlobSha1": "2ec338490583778cf0ebfdb221481b38191ae25d",
+      "sha256": "ef865da9e11ee65d3f07067579ad542731997d6839766b6c174c780c25391f46",
+      "bytes": 6787
+    },
+    {
+      "path": "FreeRTOS-Kernel/include/freertos/queue.h",
+      "upstreamPath": "components/freertos/FreeRTOS-Kernel/include/freertos/queue.h",
+      "gitBlobSha1": "2b131bc2f9b4578e1b219fbf101aaa09789aa5fe",
+      "sha256": "55d69a2a06167b9775e64cc5a5cbf0335e9b49ca961e50ca563b262f3208c3c2",
+      "bytes": 62445
+    },
+    {
+      "path": "FreeRTOS-Kernel/include/freertos/semphr.h",
+      "upstreamPath": "components/freertos/FreeRTOS-Kernel/include/freertos/semphr.h",
+      "gitBlobSha1": "3228e979fed969c0ea6cbfe97d1e16489eb37240",
+      "sha256": "677a4be50d694714d1b0304d5858a976fb4556e80f7f87fb79a9b2bf7fcbc6f6",
+      "bytes": 46916
+    },
+    {
+      "path": "FreeRTOS-Kernel/include/freertos/stack_macros.h",
+      "upstreamPath": "components/freertos/FreeRTOS-Kernel/include/freertos/stack_macros.h",
+      "gitBlobSha1": "741b8ad76aeb0c577acf5e6e8780f5555cc1ee36",
+      "sha256": "9c040b2cf66abfe1b9f3caf688feef2fd762df7275f89797aab0fba638e2e0cd",
+      "bytes": 9507
+    },
+    {
+      "path": "FreeRTOS-Kernel/include/freertos/stream_buffer.h",
+      "upstreamPath": "components/freertos/FreeRTOS-Kernel/include/freertos/stream_buffer.h",
+      "gitBlobSha1": "b3ec956ce9db0d0ae31bc30a39f2494c4c9ebe03",
+      "sha256": "5d8a7d08279f053d075ee81ac3d8c90a8b41b34534cdf360e8dc68a2df0bdbe8",
+      "bytes": 39323
+    },
+    {
+      "path": "FreeRTOS-Kernel/include/freertos/task.h",
+      "upstreamPath": "components/freertos/FreeRTOS-Kernel/include/freertos/task.h",
+      "gitBlobSha1": "a52179fccd3abb2515e13a7e5e153239a7d1a181",
+      "sha256": "34fa5db62cfcb5b0007d3a3b79eabd4217554f8f8201f7f43dac68592fe0fb04",
+      "bytes": 133051
+    },
+    {
+      "path": "FreeRTOS-Kernel/include/freertos/timers.h",
+      "upstreamPath": "components/freertos/FreeRTOS-Kernel/include/freertos/timers.h",
+      "gitBlobSha1": "95e9527066c85a3edca83ecd9642ce3acf22d25f",
+      "sha256": "2f83045657b7cc0c8f3cfa1453b1c37fe0a1e1555bee5b08502afdf0d59c4200",
+      "bytes": 61076
+    },
+    {
+      "path": "FreeRTOS-Kernel/list.c",
+      "upstreamPath": "components/freertos/FreeRTOS-Kernel/list.c",
+      "gitBlobSha1": "43418eddfb9dcd63112885ce1a7f7ab17f94b3de",
+      "sha256": "2d59faad741f562ec8a68eb29298bae5b05afff5796f8abf8e519f07d069a681",
+      "bytes": 10274
+    },
+    {
+      "path": "FreeRTOS-Kernel/portable/linux/include/freertos/portmacro.h",
+      "upstreamPath": "components/freertos/FreeRTOS-Kernel/portable/linux/include/freertos/portmacro.h",
+      "gitBlobSha1": "583c568d88801a0040fe63f73f7348c4add90bd1",
+      "sha256": "62a4a52f58a62652e628399a68d0885c437e32950f04f490787a81cac635b32d",
+      "bytes": 5604
+    },
+    {
+      "path": "FreeRTOS-Kernel/portable/linux/include/freertos/portmacro_idf.h",
+      "upstreamPath": "components/freertos/FreeRTOS-Kernel/portable/linux/include/freertos/portmacro_idf.h",
+      "gitBlobSha1": "ebd8e730f8cb23f62135fea29478623d8dd398ad",
+      "sha256": "357e3e93ef8a3415909b2c6d201b1b3ce49d4f54ab8cddd91a3dd71ed3c01d65",
+      "bytes": 3248
+    },
+    {
+      "path": "FreeRTOS-Kernel/portable/linux/port.c",
+      "upstreamPath": "components/freertos/FreeRTOS-Kernel/portable/linux/port.c",
+      "gitBlobSha1": "436017b211302a8c1d7fc122146b2eaa73ad9f53",
+      "sha256": "655a36fff6c32eea745293e07d08651cb4607addc396080a3c6bd4f2beb622d1",
+      "bytes": 17114
+    },
+    {
+      "path": "FreeRTOS-Kernel/portable/linux/port_idf.c",
+      "upstreamPath": "components/freertos/FreeRTOS-Kernel/portable/linux/port_idf.c",
+      "gitBlobSha1": "c476decd762ed43df153fdf393edffcef3f2da46",
+      "sha256": "6c2f36bec70d5f729734bff26ab2b7683df1a4163a9bed2d4c7ac15b1172c241",
+      "bytes": 8980
+    },
+    {
+      "path": "FreeRTOS-Kernel/portable/linux/utils/wait_for_event.c",
+      "upstreamPath": "components/freertos/FreeRTOS-Kernel/portable/linux/utils/wait_for_event.c",
+      "gitBlobSha1": "19d225ba627fa61097ed0350f469686e7ee482ce",
+      "sha256": "b2595172af57d17f81ff3e71fb0497b388df1f027b193899824aa6fa4363865e",
+      "bytes": 3072
+    },
+    {
+      "path": "FreeRTOS-Kernel/portable/linux/utils/wait_for_event.h",
+      "upstreamPath": "components/freertos/FreeRTOS-Kernel/portable/linux/utils/wait_for_event.h",
+      "gitBlobSha1": "11ef9929de1c6ceaf6e730907bbdd047c8c9bb94",
+      "sha256": "06371e78390f5922e07f40e519f29b18a3c46b1bdbb1b6255b6078657af11ce3",
+      "bytes": 1776
+    },
+    {
+      "path": "FreeRTOS-Kernel/portable/riscv/include/freertos/portmacro.h",
+      "upstreamPath": "components/freertos/FreeRTOS-Kernel/portable/riscv/include/freertos/portmacro.h",
+      "gitBlobSha1": "462fd852e6dba6f216e12fdf85b4d622b4465956",
+      "sha256": "cbae6c1097c08736da4663f7c80657500ccc1bff0ac88ee89e8b975af1af7733",
+      "bytes": 29545
+    },
+    {
+      "path": "FreeRTOS-Kernel/portable/riscv/port.c",
+      "upstreamPath": "components/freertos/FreeRTOS-Kernel/portable/riscv/port.c",
+      "gitBlobSha1": "e6edd6a185f8df117da16202008c2420970a424f",
+      "sha256": "e7da2294a2b418fb0445513e39d361aaed0713c23f7de44f10a2aebaf4deb0f2",
+      "bytes": 38887
+    },
+    {
+      "path": "FreeRTOS-Kernel/portable/riscv/portasm.S",
+      "upstreamPath": "components/freertos/FreeRTOS-Kernel/portable/riscv/portasm.S",
+      "gitBlobSha1": "be5b80e8a375831dc2ea42dc74839c83100e8e86",
+      "sha256": "db9b2e3b7e8d911336251932757798a7f8e2bfde340b30123d09293dcd2b7e92",
+      "bytes": 34125
+    },
+    {
+      "path": "FreeRTOS-Kernel/portable/xtensa/include/freertos/portbenchmark.h",
+      "upstreamPath": "components/freertos/FreeRTOS-Kernel/portable/xtensa/include/freertos/portbenchmark.h",
+      "gitBlobSha1": "69913f28f31b1bf0f38e3d715886c5716f55bcd7",
+      "sha256": "895a64ce7aa59c78943a8a9fac91638ad6549930b4c8dca32bb12fa59a722314",
+      "bytes": 2018
+    },
+    {
+      "path": "FreeRTOS-Kernel/portable/xtensa/include/freertos/portmacro.h",
+      "upstreamPath": "components/freertos/FreeRTOS-Kernel/portable/xtensa/include/freertos/portmacro.h",
+      "gitBlobSha1": "34f387ff25c766b5acf2d2ccd4b7ab76be31f56d",
+      "sha256": "7a62b39c80f119d2c06dc7eee4dae4d4b4c68581f832b8b8b052345b5d6d2366",
+      "bytes": 25538
+    },
+    {
+      "path": "FreeRTOS-Kernel/portable/xtensa/include/freertos/xtensa_rtos.h",
+      "upstreamPath": "components/freertos/FreeRTOS-Kernel/portable/xtensa/include/freertos/xtensa_rtos.h",
+      "gitBlobSha1": "42399b5c68f9d35c7fc89736b1486170dc935095",
+      "sha256": "0f639e1fa273a3cde445a5d5a35de24fa20523f97eb7a7c5954076ba3f8cfc26",
+      "bytes": 9439
+    },
+    {
+      "path": "FreeRTOS-Kernel/portable/xtensa/port.c",
+      "upstreamPath": "components/freertos/FreeRTOS-Kernel/portable/xtensa/port.c",
+      "gitBlobSha1": "558475de23195c8dec5b86251f1cda5156152118",
+      "sha256": "b6c91812b25d2f33ed2a54652e9293202f756cadcbfac986d132d74e463b7570",
+      "bytes": 30390
+    },
+    {
+      "path": "FreeRTOS-Kernel/portable/xtensa/portasm.S",
+      "upstreamPath": "components/freertos/FreeRTOS-Kernel/portable/xtensa/portasm.S",
+      "gitBlobSha1": "ff9513dcc9b5978215b4f19ba67342ea85d8e99f",
+      "sha256": "77b7cfdba13ba6df2e5f8ad7728b6288db8c717c714740ca72a22167fc9a5868",
+      "bytes": 28805
+    },
+    {
+      "path": "FreeRTOS-Kernel/portable/xtensa/readme_xtensa.txt",
+      "upstreamPath": "components/freertos/FreeRTOS-Kernel/portable/xtensa/readme_xtensa.txt",
+      "gitBlobSha1": "56dcc696569631677263bc71a13113c819075ced",
+      "sha256": "05e03bfdf8b66e68277f4b51ecd6cf41453b8ee8dc109fdb0eeae466411b3e8d",
+      "bytes": 36481
+    },
+    {
+      "path": "FreeRTOS-Kernel/portable/xtensa/xtensa_init.c",
+      "upstreamPath": "components/freertos/FreeRTOS-Kernel/portable/xtensa/xtensa_init.c",
+      "gitBlobSha1": "ed816032bd93a7e66332b1cca37ce15c0087b7a2",
+      "sha256": "90c49e55080978ed67d31ea542db264e510805fb706519af5e7af9c0e4e48d11",
+      "bytes": 1944
+    },
+    {
+      "path": "FreeRTOS-Kernel/portable/xtensa/xtensa_overlay_os_hook.c",
+      "upstreamPath": "components/freertos/FreeRTOS-Kernel/portable/xtensa/xtensa_overlay_os_hook.c",
+      "gitBlobSha1": "38258f3b7caf646b083815a48c3852c7c7a7f88f",
+      "sha256": "cba4a4eb8d489f016a41712c7b91e87b6b4ea84a0b5879a4b0c825354767d809",
+      "bytes": 2442
+    },
+    {
+      "path": "FreeRTOS-Kernel/queue.c",
+      "upstreamPath": "components/freertos/FreeRTOS-Kernel/queue.c",
+      "gitBlobSha1": "185dd47aefc9737d832dbd0810cd99637c34f1e3",
+      "sha256": "6794db86ab086372ea2789d043d83e0b1efd0534a0c0deb5d28cffb342feaa0e",
+      "bytes": 140292
+    },
+    {
+      "path": "FreeRTOS-Kernel/sbom.yml",
+      "upstreamPath": "components/freertos/FreeRTOS-Kernel/sbom.yml",
+      "gitBlobSha1": "1fc82481f88855cec60846bfc10f1bb6a7af5fd6",
+      "sha256": "a666a5ed30becec801230c974faf3a0f9b780fdb76d3eaffa68815c344c0d876",
+      "bytes": 462
+    },
+    {
+      "path": "FreeRTOS-Kernel/stream_buffer.c",
+      "upstreamPath": "components/freertos/FreeRTOS-Kernel/stream_buffer.c",
+      "gitBlobSha1": "04d67a20056b134a927228ffba1730526b979bdb",
+      "sha256": "b5b1024ae01373d51e3a860bb02bc8848906314ae3beb86d5b5b38c5af7252ae",
+      "bytes": 65689
+    },
+    {
+      "path": "FreeRTOS-Kernel/tasks.c",
+      "upstreamPath": "components/freertos/FreeRTOS-Kernel/tasks.c",
+      "gitBlobSha1": "ee5b800eabd136efded02fdcfb179f6a07ef4495",
+      "sha256": "193c3d8379acc847097632da8e6d4dd2ee0bf8e069d78979d68dd26b653d48df",
+      "bytes": 272955
+    },
+    {
+      "path": "FreeRTOS-Kernel/timers.c",
+      "upstreamPath": "components/freertos/FreeRTOS-Kernel/timers.c",
+      "gitBlobSha1": "c0e55d58c9b260cada938bd3cfa7ef37f5d121f5",
+      "sha256": "cd2c4bb57b08dfda51d7b23862a3125afca5a0f63a9196aafd586182cce534fb",
+      "bytes": 54247
+    },
+    {
+      "path": "FreeRTOS-Kernel/uncrustify.cfg",
+      "upstreamPath": "components/freertos/FreeRTOS-Kernel/uncrustify.cfg",
+      "gitBlobSha1": "3f4c40cab1e92e1064a353ebacfe58e91b9f7eea",
+      "sha256": "2d6dec4b3edc4f83f2a9a10e46bea8b20e08c5a68813f0715a462838d74aa57c",
+      "bytes": 43145
+    },
+    {
+      "path": "Kconfig",
+      "upstreamPath": "components/freertos/Kconfig",
+      "gitBlobSha1": "7df72816bff068275caf7593f3f2afaf35789462",
+      "sha256": "75e6da217dcf50ed2499906eab2890fad91f9370fd3f3fb56a1895f59ad4e1a6",
+      "bytes": 31706
+    },
+    {
+      "path": "LICENSE.IDF-APACHE-2.0.txt",
+      "upstreamPath": "LICENSE",
+      "gitBlobSha1": "d645695673349e3947e8e5ae42332d0ac3164cd7",
+      "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+      "bytes": 11358
+    },
+    {
+      "path": "app_startup.c",
+      "upstreamPath": "components/freertos/app_startup.c",
+      "gitBlobSha1": "7c31557d3572ed02825d00a59cf8688bf561e036",
+      "sha256": "56d15c9d84acb60ce4f356c4e50108ec5bb0f68c53c13d81afb2b2b5a32c5fd0",
+      "bytes": 7833
+    },
+    {
+      "path": "config/include/freertos/FreeRTOSConfig.h",
+      "upstreamPath": "components/freertos/config/include/freertos/FreeRTOSConfig.h",
+      "gitBlobSha1": "4634a2dec086b823e4994e2dad391ead7cc5180e",
+      "sha256": "643e47abb160200195e182e79e891f49d693a60b209e403a7359c66a2bcac0e5",
+      "bytes": 13408
+    },
+    {
+      "path": "config/linux/include/freertos/FreeRTOSConfig_arch.h",
+      "upstreamPath": "components/freertos/config/linux/include/freertos/FreeRTOSConfig_arch.h",
+      "gitBlobSha1": "7eb4e33c77e864a9106ec31e18d4a2bbb78c9cc6",
+      "sha256": "f47c389a1434c8e4cd5ca0342c65d2fda50c9187453cc0e87bc73eeb509eb342",
+      "bytes": 2519
+    },
+    {
+      "path": "config/riscv/include/freertos/FreeRTOSConfig_arch.h",
+      "upstreamPath": "components/freertos/config/riscv/include/freertos/FreeRTOSConfig_arch.h",
+      "gitBlobSha1": "69764abb1163a17dc4a64c3ca3b749d7c0f5d524",
+      "sha256": "1f4a4c560193014a4d7745f8a6a2bfc4601eae6abbf0f9819644dffd193bb7c4",
+      "bytes": 3374
+    },
+    {
+      "path": "config/xtensa/include/freertos/FreeRTOSConfig_arch.h",
+      "upstreamPath": "components/freertos/config/xtensa/include/freertos/FreeRTOSConfig_arch.h",
+      "gitBlobSha1": "9880b42012b8ee12ba0a593ecec1137b8a855044",
+      "sha256": "cd08bdaa24178129f9ef1504bc932d30415c89eb5b16ac6f00a8367f39f61041",
+      "bytes": 5120
+    },
+    {
+      "path": "esp_additions/FreeRTOSSimulator_wrappers.c",
+      "upstreamPath": "components/freertos/esp_additions/FreeRTOSSimulator_wrappers.c",
+      "gitBlobSha1": "9d513909597b2fde901dd5503026fa9a314841b2",
+      "sha256": "832eb2e3ccdfd6b9e7e3f7636fe8f7e3c9525faa19e5dc4825c9e68c45c23140",
+      "bytes": 2966
+    },
+    {
+      "path": "esp_additions/freertos_tasks_c_additions.h",
+      "upstreamPath": "components/freertos/esp_additions/freertos_tasks_c_additions.h",
+      "gitBlobSha1": "ace35fcf59d64271766526ac5fd27dfedce2f24a",
+      "sha256": "997998d8c7fdde60f67c0e750fdd00ff82c81141fc47778b4d38062c3ea80d0b",
+      "bytes": 50724
+    },
+    {
+      "path": "esp_additions/idf_additions.c",
+      "upstreamPath": "components/freertos/esp_additions/idf_additions.c",
+      "gitBlobSha1": "4261b87532a1b2fcc827053c8ec37b41726b5e99",
+      "sha256": "a89370f78711e8051b530603c08c02fd8675e090e1598e58f3d94fbdc24f56d4",
+      "bytes": 17385
+    },
+    {
+      "path": "esp_additions/idf_additions_event_groups.c",
+      "upstreamPath": "components/freertos/esp_additions/idf_additions_event_groups.c",
+      "gitBlobSha1": "3ea8e321af6a540f839e730d87a3282f229225c3",
+      "sha256": "aa9e92ddc2278a0140e6106761264bd047e5be16bc99609dcc6c7187c401cb89",
+      "bytes": 2610
+    },
+    {
+      "path": "esp_additions/include/esp_private/freertos_idf_additions_priv.h",
+      "upstreamPath": "components/freertos/esp_additions/include/esp_private/freertos_idf_additions_priv.h",
+      "gitBlobSha1": "316c332976df61a704cb00036c14930d91b76607",
+      "sha256": "9bed40f32059b0b0afd18d70d8c5d981077f3665273154afc1cc909d0e75f24a",
+      "bytes": 15455
+    },
+    {
+      "path": "esp_additions/include/freertos/freertos_debug.h",
+      "upstreamPath": "components/freertos/esp_additions/include/freertos/freertos_debug.h",
+      "gitBlobSha1": "d4d7d83bb609647d46d2e1f03a5047c39ad65ff7",
+      "sha256": "199c5c1b784ac294c58d291ba6e290ad70b1897bb19138d4a01057ebe7478a0d",
+      "bytes": 4793
+    },
+    {
+      "path": "esp_additions/include/freertos/idf_additions.h",
+      "upstreamPath": "components/freertos/esp_additions/include/freertos/idf_additions.h",
+      "gitBlobSha1": "a56504f79499584dae957867b5a7d7e2678e6571",
+      "sha256": "a91e2c2542e056ac7bacc3ca8f05c6caa49b07fb031e169199e470a15ac6e3f4",
+      "bytes": 26643
+    },
+    {
+      "path": "esp_additions/include/freertos/task_snapshot.h",
+      "upstreamPath": "components/freertos/esp_additions/include/freertos/task_snapshot.h",
+      "gitBlobSha1": "1a3b9f6f52dc4d3ab00fd2173efacfa66d88ce14",
+      "sha256": "ee929f716b4bc0400e6375a7c7f26d11cb4a432ee7d3d6e4f7d7407e4c1cd39a",
+      "bytes": 322
+    },
+    {
+      "path": "heap_idf.c",
+      "upstreamPath": "components/freertos/heap_idf.c",
+      "gitBlobSha1": "60974047097e336f5caf47104ce705b2a8ba1d8f",
+      "sha256": "6201b70a245f721c3021656d62fbbbf45c3e4d5d843365df007d0da9ac99db2e",
+      "bytes": 3500
+    },
+    {
+      "path": "linker.lf",
+      "upstreamPath": "components/freertos/linker.lf",
+      "gitBlobSha1": "a690ca11ffef3160fdc59f814da4ab00d4b7c957",
+      "sha256": "7826446160657e034cd158d25b1f571b503cdfda435d380a9950ffb928251e26",
+      "bytes": 11577
+    },
+    {
+      "path": "linker_common.lf",
+      "upstreamPath": "components/freertos/linker_common.lf",
+      "gitBlobSha1": "2bc3d0085be9895542b0a51a06d54e03d05826da",
+      "sha256": "dbde2b1d2f72aad214748896bd959d87e42cdc629d1280bde1ef29d8256e4020",
+      "bytes": 5012
+    },
+    {
+      "path": "linker_smp.lf",
+      "upstreamPath": "components/freertos/linker_smp.lf",
+      "gitBlobSha1": "3aaa9f4aa3989af45586a4679687050e1aaa7e4f",
+      "sha256": "deb68af4d4ea48cd852f4cfd67d633f7cba869543e1ae516ec38dfff6a4c4f18",
+      "bytes": 9534
+    },
+    {
+      "path": "port_common.c",
+      "upstreamPath": "components/freertos/port_common.c",
+      "gitBlobSha1": "cfab34ba7304e0c090f0f07a2bdc430d61a65622",
+      "sha256": "7593e23d0d4c314b9f8d5b143b4a1a2c2b56a676ca28b53aeaaa8bd819ee1a93",
+      "bytes": 4033
+    },
+    {
+      "path": "port_systick.c",
+      "upstreamPath": "components/freertos/port_systick.c",
+      "gitBlobSha1": "179d74b83903a161eda7d9ab1924789bd434b83c",
+      "sha256": "f5959b77fb2fb78b62a8fb09d6f536be76d74f18bfce4e111d17b4ecf7476269",
+      "bytes": 9384
+    },
+    {
+      "path": "port_systick.h",
+      "upstreamPath": "components/freertos/port_systick.h",
+      "gitBlobSha1": "a2418823bcaada960b92f2c4256efbc682419aaa",
+      "sha256": "db79f79ab29c9c9964bd4026d57d0042721c2bdea15aa06d646f5e894101d98b",
+      "bytes": 281
+    },
+    {
+      "path": "sdkconfig.rename",
+      "upstreamPath": "components/freertos/sdkconfig.rename",
+      "gitBlobSha1": "718c2a777e97a3ad94edee553d8a0e28b760d4c1",
+      "sha256": "dad6c4e1eadb69de6d679e42bf2387aac9e0afbfc4fa33630dd0e341f5c6eb17",
+      "bytes": 532
+    }
+  ]
+}

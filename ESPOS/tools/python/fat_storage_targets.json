@@ -1,0 +1,556 @@
+{
+  "schema_version": 1,
+  "sdk_version": "ESP-IDF 6.1",
+  "policy": {
+    "gpio_masks": "SoC capabilities, not board or package pin availability. GPIO-matrix and input/output validation use SOC_GPIO_VALID_GPIO_MASK and SOC_GPIO_VALID_OUTPUT_GPIO_MASK.",
+    "gpio_reserved_mask": "Conservative SDK-default quad-flash CLK, CS0, MOSI, MISO, WP and HD pins only. ESPOS default projects reject these pins. Actual flash/PSRAM/eFuse routing can differ; firmware also checks runtime reservations before configuring SD pins.",
+    "gpio_optional_memory_mask": "Advisory SDK-default CS1 (PSRAM) and octal-memory D4-D7/DQS routes. Not universally reserved; availability depends on memory mode, package, board and configured PSRAM.",
+    "sdmmc_slots": "Fixed IOMUX routes only. A missing fixed route is represented by -1. GPIO-matrix targets accept user-selected pins instead; default slot comes from SDMMC_HOST_DEFAULT().",
+    "spi_hosts": "Logical peripheral numbers 2 and 3, not the zero-based spi_host_device_t enum values. SPI1 is used for flash and is never available here."
+  },
+  "targets": {
+    "esp32s3": {
+      "gpio_pin_count": 49,
+      "gpio_valid_mask": "0x0001FFFFFC3FFFFF",
+      "gpio_output_mask": "0x0001FFFFFC3FFFFF",
+      "gpio_reserved_mask": "0x00000001F8000000",
+      "gpio_optional_memory_mask": "0x0000003E04000000",
+      "sdmmc": true,
+      "sdmmc_gpio_matrix": true,
+      "sdmmc_default_slot": 1,
+      "sdmmc_slots": {
+        "0": {
+          "clk": -1,
+          "cmd": -1,
+          "d0": -1,
+          "d1": -1,
+          "d2": -1,
+          "d3": -1
+        },
+        "1": {
+          "clk": -1,
+          "cmd": -1,
+          "d0": -1,
+          "d1": -1,
+          "d2": -1,
+          "d3": -1
+        }
+      },
+      "spi_hosts": [
+        2,
+        3
+      ]
+    },
+    "esp32": {
+      "gpio_pin_count": 40,
+      "gpio_valid_mask": "0x000000FF0EFFFFFF",
+      "gpio_output_mask": "0x000000030EFFFFFF",
+      "gpio_reserved_mask": "0x0000000000000FC0",
+      "gpio_optional_memory_mask": "0x0000000000000000",
+      "sdmmc": true,
+      "sdmmc_gpio_matrix": false,
+      "sdmmc_default_slot": 1,
+      "sdmmc_slots": {
+        "0": {
+          "clk": 6,
+          "cmd": 11,
+          "d0": 7,
+          "d1": 8,
+          "d2": 9,
+          "d3": 10
+        },
+        "1": {
+          "clk": 14,
+          "cmd": 15,
+          "d0": 2,
+          "d1": 4,
+          "d2": 12,
+          "d3": 13
+        }
+      },
+      "spi_hosts": [
+        2,
+        3
+      ]
+    },
+    "esp32s2": {
+      "gpio_pin_count": 47,
+      "gpio_valid_mask": "0x00007FFFFC3FFFFF",
+      "gpio_output_mask": "0x00003FFFFC3FFFFF",
+      "gpio_reserved_mask": "0x00000001F8000000",
+      "gpio_optional_memory_mask": "0x0000003E04000000",
+      "sdmmc": false,
+      "sdmmc_gpio_matrix": false,
+      "sdmmc_default_slot": -1,
+      "sdmmc_slots": {
+        "0": {
+          "clk": -1,
+          "cmd": -1,
+          "d0": -1,
+          "d1": -1,
+          "d2": -1,
+          "d3": -1
+        },
+        "1": {
+          "clk": -1,
+          "cmd": -1,
+          "d0": -1,
+          "d1": -1,
+          "d2": -1,
+          "d3": -1
+        }
+      },
+      "spi_hosts": [
+        2,
+        3
+      ]
+    },
+    "esp32c2": {
+      "gpio_pin_count": 21,
+      "gpio_valid_mask": "0x00000000001FFFFF",
+      "gpio_output_mask": "0x00000000001FFFFF",
+      "gpio_reserved_mask": "0x000000000003F000",
+      "gpio_optional_memory_mask": "0x0000000000000000",
+      "sdmmc": false,
+      "sdmmc_gpio_matrix": false,
+      "sdmmc_default_slot": -1,
+      "sdmmc_slots": {
+        "0": {
+          "clk": -1,
+          "cmd": -1,
+          "d0": -1,
+          "d1": -1,
+          "d2": -1,
+          "d3": -1
+        },
+        "1": {
+          "clk": -1,
+          "cmd": -1,
+          "d0": -1,
+          "d1": -1,
+          "d2": -1,
+          "d3": -1
+        }
+      },
+      "spi_hosts": [
+        2
+      ]
+    },
+    "esp32c3": {
+      "gpio_pin_count": 22,
+      "gpio_valid_mask": "0x00000000003FFFFF",
+      "gpio_output_mask": "0x00000000003FFFFF",
+      "gpio_reserved_mask": "0x000000000003F000",
+      "gpio_optional_memory_mask": "0x0000000000000000",
+      "sdmmc": false,
+      "sdmmc_gpio_matrix": false,
+      "sdmmc_default_slot": -1,
+      "sdmmc_slots": {
+        "0": {
+          "clk": -1,
+          "cmd": -1,
+          "d0": -1,
+          "d1": -1,
+          "d2": -1,
+          "d3": -1
+        },
+        "1": {
+          "clk": -1,
+          "cmd": -1,
+          "d0": -1,
+          "d1": -1,
+          "d2": -1,
+          "d3": -1
+        }
+      },
+      "spi_hosts": [
+        2
+      ]
+    },
+    "esp32c5": {
+      "gpio_pin_count": 29,
+      "gpio_valid_mask": "0x000000001FFFFFFF",
+      "gpio_output_mask": "0x000000001FFFFFFF",
+      "gpio_reserved_mask": "0x0000000000770000",
+      "gpio_optional_memory_mask": "0x0000000000008000",
+      "sdmmc": false,
+      "sdmmc_gpio_matrix": false,
+      "sdmmc_default_slot": -1,
+      "sdmmc_slots": {
+        "0": {
+          "clk": -1,
+          "cmd": -1,
+          "d0": -1,
+          "d1": -1,
+          "d2": -1,
+          "d3": -1
+        },
+        "1": {
+          "clk": -1,
+          "cmd": -1,
+          "d0": -1,
+          "d1": -1,
+          "d2": -1,
+          "d3": -1
+        }
+      },
+      "spi_hosts": [
+        2
+      ]
+    },
+    "esp32c6": {
+      "gpio_pin_count": 31,
+      "gpio_valid_mask": "0x000000007FFFFFFF",
+      "gpio_output_mask": "0x000000007FFFFFFF",
+      "gpio_reserved_mask": "0x0000000077000000",
+      "gpio_optional_memory_mask": "0x0000000000000000",
+      "sdmmc": false,
+      "sdmmc_gpio_matrix": false,
+      "sdmmc_default_slot": -1,
+      "sdmmc_slots": {
+        "0": {
+          "clk": -1,
+          "cmd": -1,
+          "d0": -1,
+          "d1": -1,
+          "d2": -1,
+          "d3": -1
+        },
+        "1": {
+          "clk": -1,
+          "cmd": -1,
+          "d0": -1,
+          "d1": -1,
+          "d2": -1,
+          "d3": -1
+        }
+      },
+      "spi_hosts": [
+        2
+      ]
+    },
+    "esp32c61": {
+      "gpio_pin_count": 30,
+      "gpio_valid_mask": "0x000000003FFFFFFF",
+      "gpio_output_mask": "0x000000003FFFFFFF",
+      "gpio_reserved_mask": "0x00000000003B8000",
+      "gpio_optional_memory_mask": "0x0000000000004000",
+      "sdmmc": false,
+      "sdmmc_gpio_matrix": false,
+      "sdmmc_default_slot": -1,
+      "sdmmc_slots": {
+        "0": {
+          "clk": -1,
+          "cmd": -1,
+          "d0": -1,
+          "d1": -1,
+          "d2": -1,
+          "d3": -1
+        },
+        "1": {
+          "clk": -1,
+          "cmd": -1,
+          "d0": -1,
+          "d1": -1,
+          "d2": -1,
+          "d3": -1
+        }
+      },
+      "spi_hosts": [
+        2
+      ]
+    },
+    "esp32h2": {
+      "gpio_pin_count": 28,
+      "gpio_valid_mask": "0x000000000FFFFFFF",
+      "gpio_output_mask": "0x000000000FFFFFFF",
+      "gpio_reserved_mask": "0x00000000001F8000",
+      "gpio_optional_memory_mask": "0x0000000000000000",
+      "sdmmc": false,
+      "sdmmc_gpio_matrix": false,
+      "sdmmc_default_slot": -1,
+      "sdmmc_slots": {
+        "0": {
+          "clk": -1,
+          "cmd": -1,
+          "d0": -1,
+          "d1": -1,
+          "d2": -1,
+          "d3": -1
+        },
+        "1": {
+          "clk": -1,
+          "cmd": -1,
+          "d0": -1,
+          "d1": -1,
+          "d2": -1,
+          "d3": -1
+        }
+      },
+      "spi_hosts": [
+        2
+      ]
+    },
+    "esp32p4": {
+      "gpio_pin_count": 55,
+      "gpio_valid_mask": "0x007FFFFFFFFFFFFF",
+      "gpio_output_mask": "0x007FFFFFFFFFFFFF",
+      "gpio_reserved_mask": "0x0000000000000000",
+      "gpio_optional_memory_mask": "0x0000000000000000",
+      "sdmmc": true,
+      "sdmmc_gpio_matrix": true,
+      "sdmmc_default_slot": 1,
+      "sdmmc_slots": {
+        "0": {
+          "clk": 43,
+          "cmd": 44,
+          "d0": 39,
+          "d1": 40,
+          "d2": 41,
+          "d3": 42
+        },
+        "1": {
+          "clk": -1,
+          "cmd": -1,
+          "d0": -1,
+          "d1": -1,
+          "d2": -1,
+          "d3": -1
+        }
+      },
+      "spi_hosts": [
+        2,
+        3
+      ]
+    },
+    "esp32h21": {
+      "gpio_pin_count": 26,
+      "gpio_valid_mask": "0x0000000003FFFFFF",
+      "gpio_output_mask": "0x0000000003FFFFFF",
+      "gpio_reserved_mask": "0x0000000003F00000",
+      "gpio_optional_memory_mask": "0x0000000000000000",
+      "sdmmc": false,
+      "sdmmc_gpio_matrix": false,
+      "sdmmc_default_slot": -1,
+      "sdmmc_slots": {
+        "0": {
+          "clk": -1,
+          "cmd": -1,
+          "d0": -1,
+          "d1": -1,
+          "d2": -1,
+          "d3": -1
+        },
+        "1": {
+          "clk": -1,
+          "cmd": -1,
+          "d0": -1,
+          "d1": -1,
+          "d2": -1,
+          "d3": -1
+        }
+      },
+      "spi_hosts": [
+        2
+      ]
+    },
+    "esp32h4": {
+      "gpio_pin_count": 40,
+      "gpio_valid_mask": "0x000000FFFFFFFFFF",
+      "gpio_output_mask": "0x000000FFFFFFFFFF",
+      "gpio_reserved_mask": "0x0000000000001F80",
+      "gpio_optional_memory_mask": "0x0000000000000040",
+      "sdmmc": false,
+      "sdmmc_gpio_matrix": false,
+      "sdmmc_default_slot": -1,
+      "sdmmc_slots": {
+        "0": {
+          "clk": -1,
+          "cmd": -1,
+          "d0": -1,
+          "d1": -1,
+          "d2": -1,
+          "d3": -1
+        },
+        "1": {
+          "clk": -1,
+          "cmd": -1,
+          "d0": -1,
+          "d1": -1,
+          "d2": -1,
+          "d3": -1
+        }
+      },
+      "spi_hosts": [
+        2,
+        3
+      ]
+    },
+    "esp32s31": {
+      "gpio_pin_count": 62,
+      "gpio_valid_mask": "0x3FFFFDFFDFFFFFFF",
+      "gpio_output_mask": "0x3FFFFDFFDFFFFFFF",
+      "gpio_reserved_mask": "0x00000001DC000000",
+      "gpio_optional_memory_mask": "0x0000000000000000",
+      "sdmmc": true,
+      "sdmmc_gpio_matrix": false,
+      "sdmmc_default_slot": 0,
+      "sdmmc_slots": {
+        "0": {
+          "clk": 24,
+          "cmd": 25,
+          "d0": 20,
+          "d1": 21,
+          "d2": 22,
+          "d3": 23
+        },
+        "1": {
+          "clk": 39,
+          "cmd": 40,
+          "d0": 35,
+          "d1": 36,
+          "d2": 37,
+          "d3": 38
+        }
+      },
+      "spi_hosts": [
+        2,
+        3
+      ]
+    }
+  },
+  "source_files": [
+    {
+      "path": "components/esp_driver_sdmmc/legacy/include/driver/sdmmc_default_configs.h",
+      "sha256": "7a5dd23dc31d664efd40bbb58fc716b73230908a9976ad96ee94e238af4c576a"
+    },
+    {
+      "path": "components/esp_hal_gpspi/esp32/include/soc/spi_pins.h",
+      "sha256": "54c1924fbe03adde944c917de088681c5d3ab9b2149e9bcf5cc5b516766ae715"
+    },
+    {
+      "path": "components/esp_hal_gpspi/esp32c2/include/soc/spi_pins.h",
+      "sha256": "2ccfe182bc72854ff786bd75c1c082e2c25d5f3ad310b83b19b1b9b2da503d26"
+    },
+    {
+      "path": "components/esp_hal_gpspi/esp32c3/include/soc/spi_pins.h",
+      "sha256": "2ccfe182bc72854ff786bd75c1c082e2c25d5f3ad310b83b19b1b9b2da503d26"
+    },
+    {
+      "path": "components/esp_hal_gpspi/esp32c5/include/soc/spi_pins.h",
+      "sha256": "6bbc580b90f1c7d2a81fdd7cf67b45e007af4230081e023a97bf71188191535c"
+    },
+    {
+      "path": "components/esp_hal_gpspi/esp32c6/include/soc/spi_pins.h",
+      "sha256": "35b3880b5ea7400a395cdb74d09b2b5bc2209f255b249d093462b4aa3dbc4329"
+    },
+    {
+      "path": "components/esp_hal_gpspi/esp32c61/include/soc/spi_pins.h",
+      "sha256": "f36bd9134afab47c0d744bb99b935fc70de6c9f30b738d20294875e6afd781e9"
+    },
+    {
+      "path": "components/esp_hal_gpspi/esp32h2/include/soc/spi_pins.h",
+      "sha256": "e4d7d8c2a193c732085eaf3f0dc0e7ce5dec634c88bc3bd9193480789eef468f"
+    },
+    {
+      "path": "components/esp_hal_gpspi/esp32h21/include/soc/spi_pins.h",
+      "sha256": "d7c182b26d4febed84d36afbfabb26aeca548799da7999e3edb9c614eb403ffa"
+    },
+    {
+      "path": "components/esp_hal_gpspi/esp32h4/include/soc/spi_pins.h",
+      "sha256": "707d0887aae776417a06400e664a271509e16bbeca7c64964db3d96faca0d3df"
+    },
+    {
+      "path": "components/esp_hal_gpspi/esp32p4/include/soc/spi_pins.h",
+      "sha256": "605e1dbeb09b0656ed66d9e8293e38082e01435034edcae9bce966decfefb77a"
+    },
+    {
+      "path": "components/esp_hal_gpspi/esp32s2/include/soc/spi_pins.h",
+      "sha256": "88991d059b602e0c1dcd76dfb8e40980a477bdd93f34b5d71b78106dd201c25b"
+    },
+    {
+      "path": "components/esp_hal_gpspi/esp32s3/include/soc/spi_pins.h",
+      "sha256": "fc8074cbb1ee701fbec6bfc9044a32a36805199a2c2e1fa254765ebb4a2f2353"
+    },
+    {
+      "path": "components/esp_hal_gpspi/esp32s31/include/soc/spi_pins.h",
+      "sha256": "3f48646a4bd2af15baf98c4530d656b101027f6a8c22223ed32676fc8065fc65"
+    },
+    {
+      "path": "components/esp_hal_sd/esp32/include/soc/sdmmc_pins.h",
+      "sha256": "27bafeffbee7c905b596a08899ae28ddf4c48fdc13823ec7fc3dcacaa3b258a5"
+    },
+    {
+      "path": "components/esp_hal_sd/esp32p4/include/soc/sdmmc_pins.h",
+      "sha256": "25d41df2de1a9f1d0fd9ca942892884e7e7df955c9e00973a7549cea91c39331"
+    },
+    {
+      "path": "components/esp_hal_sd/esp32s3/include/soc/sdmmc_pins.h",
+      "sha256": "aa5dc81704d1571ddb4b3e53c1aae686c8e1606acb8a705ac1061c043c142672"
+    },
+    {
+      "path": "components/esp_hal_sd/esp32s31/include/soc/sdmmc_pins.h",
+      "sha256": "fffb36f6cc12847d0118ae0f78918d7c0d114613d7956e6db9f3309acab8bf02"
+    },
+    {
+      "path": "components/esp_hw_support/include/esp_private/esp_gpio_reserve.h",
+      "sha256": "df9443201d24f4007736d22b4aaae3246537c0267621d87ceb35e723fc5c545e"
+    },
+    {
+      "path": "components/soc/esp32/include/soc/soc_caps.h",
+      "sha256": "cd01273b44fda2010a07dc3a6ccfca79942808eaec8b4c457549b43c0341b2d8"
+    },
+    {
+      "path": "components/soc/esp32c2/include/soc/soc_caps.h",
+      "sha256": "ef07d6593fb5b6e537e83a97e642d280caaf1ed3d4149c019df725eb288b4c9b"
+    },
+    {
+      "path": "components/soc/esp32c3/include/soc/soc_caps.h",
+      "sha256": "98501450904a4a3a6d0eb3bc8916445d708da26dfd99b9146365b3c440dc4d28"
+    },
+    {
+      "path": "components/soc/esp32c5/include/soc/soc_caps.h",
+      "sha256": "d0101b3e4907a395564618b61974b285a295aac1f18cbe38b0ebb13dce2a07cf"
+    },
+    {
+      "path": "components/soc/esp32c6/include/soc/soc_caps.h",
+      "sha256": "3fac01ec0fa52d68b1e8eafadaceeb93ed208bf74276565e944ee786d2202f2f"
+    },
+    {
+      "path": "components/soc/esp32c61/include/soc/soc_caps.h",
+      "sha256": "669318a933672c86320432c9bf81b34c889fabfc6d428fd5b3bc553fafd246cd"
+    },
+    {
+      "path": "components/soc/esp32h2/include/soc/soc_caps.h",
+      "sha256": "7715a597561bf909ba86de02a3d23caa052fc2221282a1ed14bfbc47c17becbc"
+    },
+    {
+      "path": "components/soc/esp32h21/include/soc/soc_caps.h",
+      "sha256": "b5132780afe085621dbbcdaa27d07ba17b1457d76bd9ed68668997df523c2bbc"
+    },
+    {
+      "path": "components/soc/esp32h4/include/soc/soc_caps.h",
+      "sha256": "9c3748ad230e7aecc07cb4cd7d0541355d99de9ae0c38a899792b6708decbecc"
+    },
+    {
+      "path": "components/soc/esp32p4/include/soc/soc_caps.h",
+      "sha256": "1d881b87e9c06a430e7a8b62590ce492b2f0445f0f92da4eec673111380e0f43"
+    },
+    {
+      "path": "components/soc/esp32s2/include/soc/soc_caps.h",
+      "sha256": "6130ea6732556274a1164ab4f72e3126fdda63c417ab122cec0e4305fae27cf9"
+    },
+    {
+      "path": "components/soc/esp32s3/include/soc/soc_caps.h",
+      "sha256": "843a2ae552eef850442bc748fcf3f807626b25d34eada462805bc24f827ba96e"
+    },
+    {
+      "path": "components/soc/esp32s31/include/soc/soc_caps.h",
+      "sha256": "6b85717b0b0e34c03b9a2c6a474415b8491b890ad5b2cc43891a1a35cfb4e814"
+    },
+    {
+      "path": "components/spi_flash/flash_ops.c",
+      "sha256": "e31783bd288ab4367c6f496ca05ce018efc43e3c38d6c181081c10e7f1cd95d6"
+    }
+  ]
+}

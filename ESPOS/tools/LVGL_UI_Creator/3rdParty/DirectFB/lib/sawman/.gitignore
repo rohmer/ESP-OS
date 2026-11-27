@@ -1,0 +1,11 @@
+SaWMan.cpp
+SaWMan.h
+SaWManManager.cpp
+SaWManManager.h
+SaWManProcess.cpp
+SaWManProcess.h
+sawman.pc
+sawman_strings.h
+
+# Maintain source files deliberately included in the ESPOS vendor snapshot.
+!/sawman.h

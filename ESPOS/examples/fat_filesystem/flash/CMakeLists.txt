@@ -1,0 +1,7 @@
+cmake_minimum_required(VERSION 3.22)
+set(EXTRA_COMPONENT_DIRS "${CMAKE_CURRENT_LIST_DIR}/../../../components/fat_filesystem")
+set(COMPONENTS main)
+include($ENV{IDF_PATH}/tools/cmake/project.cmake)
+project(fat_flash_example)
+fatfs_create_spiflash_image(storage "${CMAKE_CURRENT_LIST_DIR}/seed_rw" FLASH_IN_PROJECT)
+fatfs_create_rawflash_image(assets "${CMAKE_CURRENT_LIST_DIR}/seed_ro" FLASH_IN_PROJECT)

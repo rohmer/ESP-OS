@@ -1,0 +1,10 @@
+cmake_minimum_required(VERSION 3.24)
+project(ESPOSPeripheralContracts LANGUAGES CXX)
+enable_testing()
+
+add_subdirectory(adc_dac)
+add_subdirectory(gptimer)
+add_subdirectory(twai)
+add_subdirectory(gpio_ledc)
+add_subdirectory(rmt)
+add_subdirectory(pcnt)

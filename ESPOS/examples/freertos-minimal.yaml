@@ -1,0 +1,9 @@
+espos:
+  name: freertos-minimal
+  profile: minimal
+
+lvgl:
+  enabled: false
+
+i2c: []
+drivers: []

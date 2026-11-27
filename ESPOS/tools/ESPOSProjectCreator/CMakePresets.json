@@ -1,0 +1,37 @@
+{
+  "version": 3,
+  "cmakeMinimumRequired": {"major": 3, "minor": 24, "patch": 0},
+  "configurePresets": [
+    {
+      "name": "desktop-release",
+      "displayName": "LVGL desktop application (Release)",
+      "generator": "Ninja",
+      "binaryDir": "${sourceDir}/../../build/project-creator",
+      "cacheVariables": {"CMAKE_BUILD_TYPE": "Release", "BUILD_TESTING": "ON"}
+    },
+    {
+      "name": "desktop-debug",
+      "displayName": "LVGL desktop application (Debug)",
+      "inherits": "desktop-release",
+      "binaryDir": "${sourceDir}/../../build/project-creator-debug",
+      "cacheVariables": {"CMAKE_BUILD_TYPE": "Debug"}
+    },
+    {
+      "name": "core-tests",
+      "displayName": "Project generator tests (no LVGL dependency)",
+      "inherits": "desktop-release",
+      "binaryDir": "${sourceDir}/../../build/project-creator-core",
+      "cacheVariables": {"ESPOS_CREATOR_BUILD_UI": "OFF"}
+    }
+  ],
+  "buildPresets": [
+    {"name": "desktop-release", "configurePreset": "desktop-release"},
+    {"name": "desktop-debug", "configurePreset": "desktop-debug"},
+    {"name": "core-tests", "configurePreset": "core-tests"}
+  ],
+  "testPresets": [
+    {"name": "desktop-release", "configurePreset": "desktop-release", "output": {"outputOnFailure": true}},
+    {"name": "desktop-debug", "configurePreset": "desktop-debug", "output": {"outputOnFailure": true}},
+    {"name": "core-tests", "configurePreset": "core-tests", "output": {"outputOnFailure": true}}
+  ]
+}

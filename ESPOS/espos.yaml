@@ -1,0 +1,33 @@
+espos:
+  name: espos
+  profile: minimal
+
+wifi:
+  enabled: false
+
+lvgl:
+  enabled: false
+
+trace:
+  enabled: false
+  buffer_events: 1024
+  stream: false
+
+libraries:
+  task_scheduler: false
+  grasp: true
+  vault: false
+  amqp: false
+  coap: false
+  dds: false
+  lwm2m: false
+  websocket: false
+  fat_filesystem: false
+  core_mqtt: false
+  core_mqtt_agent: false
+  core_sntp: false
+  core_json: false
+  core_pkcs11: false
+
+i2c: []
+drivers: []

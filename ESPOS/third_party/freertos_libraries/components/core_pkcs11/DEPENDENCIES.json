@@ -1,0 +1,16 @@
+{
+  "mbedtls": {
+    "version": "3.6.8",
+    "url": "https://github.com/Mbed-TLS/mbedtls/releases/download/mbedtls-3.6.8/mbedtls-3.6.8.tar.bz2",
+    "sha256": "bc54b818e87f49c0b3281dd85d24adaede0e63b4e822e3fbd49c005a38b9595b",
+    "files": 281,
+    "bytes": 8155897,
+    "selection": "include/, library/, top-level notices; unused upstream third-party accelerators omitted"
+  },
+  "pkcs11_headers": {
+    "repository": "https://github.com/oasis-tcs/pkcs11",
+    "commit": "478bfc5077901865993e3a193777c1a9f6516cdf",
+    "archive": "https://codeload.github.com/oasis-tcs/pkcs11/zip/478bfc5077901865993e3a193777c1a9f6516cdf",
+    "archiveSha256": "83e2d84368ae25b2f0539bcd21506ff58bdfcb58405a4d9ec15896b57ed59bd3"
+  }
+}

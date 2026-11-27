@@ -1,0 +1,60 @@
+{
+  "source": "../UPSTREAM.json",
+  "files": [
+    {
+      "path": "qemu/bin/qemu-system-xtensa.exe",
+      "size": 71749689,
+      "sha256": "7716f734130a20193ab45a4c14581918822e5ae684eb5cf3073b9429bee29825"
+    },
+    {
+      "path": "qemu/bin/qemu-system-xtensaw.exe",
+      "size": 71749689,
+      "sha256": "435b090832ceac48aca1610ad0d80275319a999868c5aba38a412fc3bfbb45a6"
+    },
+    {
+      "path": "qemu/include/fdt.h",
+      "size": 1761,
+      "sha256": "0841a268996ad929ee062303409b9f1bd536c1dfce8516fc121bed3331e41f4e"
+    },
+    {
+      "path": "qemu/include/libfdt.h",
+      "size": 75652,
+      "sha256": "5d0c45df7f5b21e3a3e79e42b61c7c92b4be5683fe3776d317274d4bc343e6bc"
+    },
+    {
+      "path": "qemu/include/libfdt_env.h",
+      "size": 2753,
+      "sha256": "273bb264cacd60bb005cfa558bee084558469b9107eaf40d7e1362571ed1bc94"
+    },
+    {
+      "path": "qemu/lib/libfdt.a",
+      "size": 217624,
+      "sha256": "160d5cc3d72b55ee9ef18f629dbf2b73142b96d434e1f54b1fe17d6627bd93b6"
+    },
+    {
+      "path": "qemu/lib/pkgconfig/libfdt.pc",
+      "size": 214,
+      "sha256": "762c357e78cb41d89ac266d4d7d851343d6869735cedc6d2c39e46a9c4df8e98"
+    },
+    {
+      "path": "qemu/share/qemu/esp32-v3-rom-app.bin",
+      "size": 455722,
+      "sha256": "6d3240e7cdb1ec9c1d683515e0a8578e9fb8ece3e7736cb9a996512c656e8442"
+    },
+    {
+      "path": "qemu/share/qemu/esp32-v3-rom.bin",
+      "size": 455722,
+      "sha256": "9115bbcd03da9f54d3baca5ad94d588a43da54ed332347137ba3dc9010df258b"
+    },
+    {
+      "path": "qemu/share/qemu/esp32c3-rom.bin",
+      "size": 393216,
+      "sha256": "0de1e65020e803bea0d7443dca149d61895e01fca3bb9c82d073234eebd73f99"
+    },
+    {
+      "path": "qemu/share/qemu/esp32s3_rev0_rom.bin",
+      "size": 393216,
+      "sha256": "b5c7090cc22efce51c1323cef31ca96fcd673a5b1d1b1017e219d393f2659913"
+    }
+  ]
+}

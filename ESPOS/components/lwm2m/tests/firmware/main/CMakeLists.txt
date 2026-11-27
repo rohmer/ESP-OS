@@ -1,0 +1,11 @@
+idf_component_register(SRCS "main.cpp" INCLUDE_DIRS "." PRIV_REQUIRES lwm2m esp_timer nvs_flash mbedtls)
+target_compile_features(${COMPONENT_LIB} PRIVATE cxx_std_20)
+get_target_property(lwm2m_test_ssl_source mbedtls ESPOS_LWM2M_EMS_SOURCE)
+if(NOT lwm2m_test_ssl_source)
+    message(FATAL_ERROR "LwM2M SDK fixture requires the selected EMS-hardened SSL source")
+endif()
+get_target_property(lwm2m_test_ssl_includes mbedtls INCLUDE_DIRECTORIES)
+target_sources(${COMPONENT_LIB} PRIVATE DtlsEmsFault.c)
+target_include_directories(${COMPONENT_LIB} PRIVATE ${lwm2m_test_ssl_includes})
+set_source_files_properties(DtlsEmsFault.c PROPERTIES
+    COMPILE_DEFINITIONS "ESPOS_TEST_SDK_SSL_SOURCE=\"${lwm2m_test_ssl_source}\"")

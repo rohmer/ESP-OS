@@ -1,0 +1,18 @@
+menu "CoAP example"
+choice COAP_EXAMPLE_MODE
+    prompt "Mode"
+    default COAP_EXAMPLE_CLIENT
+config COAP_EXAMPLE_CLIENT
+    bool "Client GET /hello"
+config COAP_EXAMPLE_SERVER
+    bool "Server /hello"
+endchoice
+config COAP_EXAMPLE_HOST
+    string "Server IPv4 address or hostname"
+    default "peer.example.invalid"
+    depends on COAP_EXAMPLE_CLIENT
+config COAP_EXAMPLE_PORT
+    int "UDP port"
+    range 1 65535
+    default 5683
+endmenu

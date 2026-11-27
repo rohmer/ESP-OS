@@ -1,0 +1,90 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<uicreator format_version="1" kind="asset" type="json-test">
+  <object>
+    <property name="array">
+      <array>
+        <unsigned>1</unsigned>
+        <string>two</string>
+        <boolean>true</boolean>
+        <object>
+          <property name="a/b~c">
+            <string>escaped property path</string>
+          </property>
+        </object>
+      </array>
+    </property>
+    <property name="binary">
+      <binary encoding="base64">AP8QgEEA</binary>
+    </property>
+    <property name="caption">
+      <string>Grasp JSON: Straße, Ελληνικά, français, español</string>
+    </property>
+    <property name="defaults">
+      <object>
+        <property name="click">
+          <boolean>true</boolean>
+        </property>
+        <property name="hidden">
+          <boolean>false</boolean>
+        </property>
+        <property name="name">
+          <string></string>
+        </property>
+        <property name="nativeStyles">
+          <array/>
+        </property>
+        <property name="x">
+          <unsigned>0</unsigned>
+        </property>
+        <property name="y">
+          <unsigned>0</unsigned>
+        </property>
+      </object>
+    </property>
+    <property name="keyboard">
+      <object>
+        <property name="holdMs">
+          <unsigned>1000</unsigned>
+        </property>
+        <property name="language">
+          <string>de-DE</string>
+        </property>
+        <property name="variants">
+          <array>
+            <string>À</string>
+            <string>Á</string>
+            <string>Â</string>
+            <string>Ã</string>
+            <string>Ä</string>
+            <string>Å</string>
+          </array>
+        </property>
+      </object>
+    </property>
+    <property name="long-key-retained-in-json-storage-for-placement-checks">
+      <string>A deliberately long text payload whose allocation does not fit in short string storage.</string>
+    </property>
+    <property name="maximum">
+      <unsigned>18446744073709551615</unsigned>
+    </property>
+    <property name="minimum">
+      <integer>-9223372036854775808</integer>
+    </property>
+    <property name="nested">
+      <object>
+        <property name="empty">
+          <array/>
+        </property>
+        <property name="flag">
+          <boolean>false</boolean>
+        </property>
+        <property name="fraction">
+          <real>0.125</real>
+        </property>
+        <property name="null">
+          <null/>
+        </property>
+      </object>
+    </property>
+  </object>
+</uicreator>

@@ -1,0 +1,14 @@
+espos:
+  name: trace-example
+  profile: minimal
+
+wifi:
+  enabled: false
+lvgl:
+  enabled: false
+trace:
+  enabled: true
+  buffer_events: 1024
+  stream: true
+i2c: []
+drivers: []

@@ -1,0 +1,12 @@
+menu "Grasp memory allocation"
+
+config GRASP_ENABLE_ADVANCED_DIAGNOSTICS
+    bool "Track Grasp allocation diagnostics"
+    default n
+    help
+        Count allocation attempts, failures, requested bytes and preferred
+        external-memory fallbacks. The counters use additional static storage
+        and synchronization. Basic ESP heap statistics remain available when
+        disabled. All components see the same compile-time diagnostics mode.
+
+endmenu

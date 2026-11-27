@@ -1,0 +1,21 @@
+menu "FAT SDSPI example"
+    config FAT_SDSPI_ENABLED
+        bool "Enable this example after reviewing board wiring"
+        default n
+    config FAT_SDSPI_MOSI
+        int "SPI MOSI GPIO (-1 is unconfigured)"
+        range -1 60
+        default -1
+    config FAT_SDSPI_MISO
+        int "SPI MISO GPIO (-1 is unconfigured)"
+        range -1 60
+        default -1
+    config FAT_SDSPI_CLK
+        int "SPI SCLK GPIO (-1 is unconfigured)"
+        range -1 60
+        default -1
+    config FAT_SDSPI_CS
+        int "SD chip select GPIO (-1 is unconfigured)"
+        range -1 60
+        default -1
+endmenu

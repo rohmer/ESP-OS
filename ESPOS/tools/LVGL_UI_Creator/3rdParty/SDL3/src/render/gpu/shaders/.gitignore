@@ -1,0 +1,13 @@
+*.hlsl
+*.metal
+*.spv
+*.tmp.h
+
+# Maintain source files deliberately included in the ESPOS vendor snapshot.
+!/color.frag.hlsl
+!/linepoint.vert.hlsl
+!/texture_advanced.frag.hlsl
+!/texture_rgb.frag.hlsl
+!/texture_rgba.frag.hlsl
+!/tri_color.vert.hlsl
+!/tri_texture.vert.hlsl

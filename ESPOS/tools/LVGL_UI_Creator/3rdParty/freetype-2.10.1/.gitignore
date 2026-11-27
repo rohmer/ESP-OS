@@ -1,0 +1,18 @@
+/build/
+/config.mk
+include/dlg/
+src/dlg/dlg.c
+subprojects/*
+!subprojects/*.wrap
+/tests/data/*
+
+# Maintain source files deliberately included in the ESPOS vendor snapshot.
+!/tests/
+!/tests/data/
+!/tests/data/varc-null-condition.ttf
+!/tests/data/varc-reset-only.ttf
+!/tests/data/varc-short-cff2.otf
+!/tests/data/varc-static-cff2.otf
+!/tests/data/varc-static-gvar.ttf
+!/tests/data/varc-value-conditions.ttf
+!/tests/data/varc-variation-store.ttf

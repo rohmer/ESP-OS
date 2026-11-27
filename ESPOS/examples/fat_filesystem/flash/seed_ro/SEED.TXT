@@ -1,0 +1,1 @@
+ESP-OS read-only FAT assets.

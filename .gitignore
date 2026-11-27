@@ -1,0 +1,37 @@
+# Local host SDK caches and IDE state
+.cache/
+.t/
+/my_espos/
+.dotnet/
+.templateengine/
+**/.vs/
+**/.cr/
+
+# Desktop and native build products
+**/bin/
+!/ESPOS/tools/qemu/windows-x64/qemu/bin/
+!/ESPOS/tools/qemu/windows-x64/qemu/bin/**
+**/obj/
+**/build/
+**/build-*/
+**/cmake-build-*/
+**/__pycache__/
+*.user
+*.suo
+*.log
+
+# Host settings, generated projects and credentials
+**/.creator/
+**/.pio/
+**/.env
+**/.env.*
+!**/.env.example
+!**/.env.sample
+**/*.pfx
+**/*.p12
+**/id_rsa
+**/id_ed25519
+/ESPOS/sdkconfig
+**/sdkconfig.old
+**/CMakeUserPresets.json
+/ESPOS/.vscode/settings.json

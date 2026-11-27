@@ -1,0 +1,18 @@
+{
+  "name": "ESP-OS FAT filesystem",
+  "version": "0.1.0",
+  "implementation_license": "MIT",
+  "backend": "ESP-IDF native fatfs and VFS",
+  "tested_sdk": "ESP-IDF 6.1",
+  "sdk_fatfs_version": "R0.16",
+  "public_header": "FatFilesystem.h",
+  "namespace": "espos::fat",
+  "desktop_backend": false,
+  "owned_dynamic_allocation": false,
+  "vendored_sources": [],
+  "references": [
+    "https://docs.espressif.com/projects/esp-idf/en/stable/esp32/api-reference/storage/fatfs.html",
+    "https://github.com/espressif/esp-idf/tree/v6.1/components/fatfs"
+  ],
+  "sdk_license_note": "SDK FatFs/VFS sources remain in ESP-IDF with their upstream notices. See the SDK fatfs/src/ff.c and VFS source headers."
+}

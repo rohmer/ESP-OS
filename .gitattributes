@@ -1,0 +1,7 @@
+# Preserve source/provenance hashes, including pinned vendor snapshots.
+* -text
+*.exe binary
+*.dll binary
+*.a binary
+*.ngtr binary
+*.ngix binary

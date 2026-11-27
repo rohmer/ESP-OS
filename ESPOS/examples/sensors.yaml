@@ -1,0 +1,23 @@
+espos:
+  name: sensor-node
+
+i2c:
+  - id: qwiic
+    sda: 8
+    scl: 9
+    frequency: 100000
+    pullups: true
+
+drivers:
+  - platform: sparkfun_gnss
+    id: gnss
+    i2c_id: qwiic
+    address: 0x42
+  - platform: bme680
+    id: environment
+    i2c_id: qwiic
+    address: 0x77
+  - platform: sht4x
+    id: climate
+    i2c_id: qwiic
+    address: 0x44

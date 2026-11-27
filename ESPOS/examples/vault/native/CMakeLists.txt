@@ -1,0 +1,8 @@
+cmake_minimum_required(VERSION 3.22)
+project(VaultExample LANGUAGES CXX)
+add_subdirectory("${CMAKE_CURRENT_LIST_DIR}/../../../components/vault" vault)
+add_executable(vault_example main.cpp)
+target_link_libraries(vault_example PRIVATE vault::vault)
+enable_testing()
+add_test(NAME VaultExample COMMAND vault_example --quick-test)
+set_tests_properties(VaultExample PROPERTIES TIMEOUT 30)

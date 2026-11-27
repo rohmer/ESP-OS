@@ -1,0 +1,12 @@
+menu "ESPOS trie"
+
+config ESPOS_NGRAM_SCRATCH_PSRAM
+    bool "Prefer PSRAM for trie query scratch"
+    depends on SPIRAM && (SPIRAM_USE_CAPS_ALLOC || SPIRAM_USE_MALLOC)
+    default n
+    help
+        Allocate reusable lookup and autocorrect working memory in PSRAM when
+        available. Fall back to internal RAM when the external heap cannot
+        supply the buffer. Model bytes always remain mapped from flash.
+
+endmenu
