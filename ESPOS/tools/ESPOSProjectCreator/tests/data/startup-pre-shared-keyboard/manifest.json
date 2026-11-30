@@ -1,0 +1,132 @@
+[
+  {
+    "path": "components/ngram_trie/CMakeLists.txt",
+    "git_revision": "df0ba4c7b6cec7aef1d01fe6d319b7c458ead433",
+    "git_path": "ESPOS/tools/LVGL_UI_Creator/Integrations/ESPOS/templates/components/ngram_trie/CMakeLists.txt",
+    "provenance": "Exact committed historical stock source",
+    "sha256": "1ceefe4ca57d76e5ca679727d9260773bc2679f73c7d25c3488f07ab6730a006",
+    "raw": "3f7e07410f12ffc2",
+    "lf": "3f7e07410f12ffc2",
+    "crlf": "df70969083244219",
+    "crlf_sequences": 0,
+    "lf_bytes": 21
+  },
+  {
+    "path": "main/main.cpp",
+    "git_revision": "df0ba4c7b6cec7aef1d01fe6d319b7c458ead433",
+    "git_path": "ESPOS/main/main.cpp",
+    "provenance": "Exact committed historical stock source",
+    "sha256": "259cfa16f1ae489dfd860a8e531db1970605f83f16f87bb250dc3af2445b99da",
+    "raw": "a7c8a4bc81533e19",
+    "lf": "062cf6c7592964bc",
+    "crlf": "c6df0536b2c98c19",
+    "crlf_sequences": 1,
+    "lf_bytes": 27
+  },
+  {
+    "path": "main/OOBE_AP.cpp",
+    "git_revision": "df0ba4c7b6cec7aef1d01fe6d319b7c458ead433",
+    "git_path": "ESPOS/main/OOBE_AP.cpp",
+    "provenance": "Exact committed historical stock source",
+    "sha256": "51453cf066db424bb5eaaaced9beedd3602cceb034823db5ed4afe36048e0177",
+    "raw": "676bca437736e37d",
+    "lf": "74d2df8946e50220",
+    "crlf": "6ca85bf234200bea",
+    "crlf_sequences": 1,
+    "lf_bytes": 300
+  },
+  {
+    "path": "main/CMakeLists.txt",
+    "git_revision": null,
+    "git_path": null,
+    "provenance": "Exact stock CMake already recognized by the generator's legacy fingerprint catalog before this fix",
+    "sha256": "12f0ee9162dc8f7642c8e5fe87a3cde310149a76c8938cb96a9a89cf03aabf51",
+    "raw": "29c3bec65463adbb",
+    "lf": "29c3bec65463adbb",
+    "crlf": "1f921aec4e8a920f",
+    "crlf_sequences": 0,
+    "lf_bytes": 36
+  },
+  {
+    "path": "components/Drivers/CMakeLists.txt",
+    "git_revision": null,
+    "git_path": null,
+    "provenance": "Exact stock CMake already recognized by the generator's legacy fingerprint catalog before this fix",
+    "sha256": "2ddb1c73d759ac8686ebc00b9c807cb67db097ff7231a6597743f8359e18c562",
+    "raw": "bbeff26ecd326840",
+    "lf": "bb58051edb654e4b",
+    "crlf": "5f6d9ad5998c0cb0",
+    "crlf_sequences": 1,
+    "lf_bytes": 37
+  },
+  {
+    "path": "Keyboard/CMakeLists.txt",
+    "provenance": "Exact stock Creator regeneration/QEMU QA export from November 24, 2026",
+    "archive": "build/creator-regen-qa/regeneration_qemu_smoke",
+    "archive_project_metadata_sha256": "313bf0dc6267bdd772a98b6ecd33145055599fd5b0b3a297af865cdb7129f5b0",
+    "sha256": "64fb7e5a4445a4b90a780fd8b237c7464dc062f7321f8107db6296d9bd9413cd",
+    "raw": "a5f9d342e19599e5",
+    "lf": "a5f9d342e19599e5",
+    "crlf": "1d6cd1c8a850bd85",
+    "crlf_sequences": 0,
+    "lf_bytes": 44
+  },
+  {
+    "path": "Keyboard/CrowPanelDisplayEsp.cpp",
+    "provenance": "Exact stock Creator regeneration/QEMU QA export from November 24, 2026",
+    "archive": "build/creator-regen-qa/regeneration_qemu_smoke",
+    "archive_project_metadata_sha256": "313bf0dc6267bdd772a98b6ecd33145055599fd5b0b3a297af865cdb7129f5b0",
+    "sha256": "028e2b88fb81ad4785b1decb7a59fb5d23192f66a480a97a83b7ab2e33aa6d75",
+    "raw": "efa63eb974ec07a4",
+    "lf": "efa63eb974ec07a4",
+    "crlf": "6ba06a2ccc98c9bc",
+    "crlf_sequences": 0,
+    "lf_bytes": 176
+  },
+  {
+    "path": "Keyboard/QemuDisplayEsp.cpp",
+    "provenance": "Exact stock Creator regeneration/QEMU QA export from November 24, 2026",
+    "archive": "build/creator-regen-qa/regeneration_qemu_smoke",
+    "archive_project_metadata_sha256": "313bf0dc6267bdd772a98b6ecd33145055599fd5b0b3a297af865cdb7129f5b0",
+    "sha256": "fd3d423265d7c1d69947178ee1a183cb942acfa39efe50a38d977b6d801d1c00",
+    "raw": "1d5abfb18ae296ac",
+    "lf": "1d5abfb18ae296ac",
+    "crlf": "63b61c53e6e0cb91",
+    "crlf_sequences": 0,
+    "lf_bytes": 245
+  },
+  {
+    "path": "Keyboard/AdvancedKeyboard/CMakeLists.txt",
+    "provenance": "Exact stock Creator regeneration/QEMU QA export from November 24, 2026",
+    "archive": "build/creator-regen-qa/regeneration_qemu_smoke",
+    "archive_project_metadata_sha256": "313bf0dc6267bdd772a98b6ecd33145055599fd5b0b3a297af865cdb7129f5b0",
+    "sha256": "2968c0d1a881484619fe67eecd2252b7994e1b38fae6064883f0e7c775eced35",
+    "raw": "7ca44fd74742c874",
+    "lf": "7ca44fd74742c874",
+    "crlf": "1fd8813598c8cb68",
+    "crlf_sequences": 0,
+    "lf_bytes": 40
+  },
+  {
+    "path": "components/GeneratedUI/runtime/LVSerial/Serialization/ObjectSerializer.h",
+    "provenance": "Historical serializer declaration differs from committed canonical source only by the JSON include",
+    "canonical_git_revision": "df0ba4c7b6cec7aef1d01fe6d319b7c458ead433",
+    "canonical_git_path": "ESPOS/tools/LVGL_UI_Creator/LVSerial/Serialization/ObjectSerializer.h",
+    "canonical_sha256": "295a0f756f5f1bcb9647e37743e7ec68d4dcc5bcc2640e389d5615423cf4724e",
+    "sha256": "1ea03f32095a8c19513417f361d8264a091c2868b8cab58d324045dbe47e744a",
+    "raw": "73b335b736edf9ed",
+    "lf": "73b335b736edf9ed",
+    "crlf": "a4d7b8dfb2bef3b3"
+  },
+  {
+    "path": "components/GeneratedUI/runtime/LVSerial/Serialization/LVCheckBox.h",
+    "provenance": "Historical serializer declaration differs from committed canonical source only by the JSON include",
+    "canonical_git_revision": "df0ba4c7b6cec7aef1d01fe6d319b7c458ead433",
+    "canonical_git_path": "ESPOS/tools/LVGL_UI_Creator/LVSerial/Serialization/LVCheckBox.h",
+    "canonical_sha256": "34d91a70182c59c95b80c8e0ab7f3cee4d4ac5647f8a6edf39d81c47e2ebe912",
+    "sha256": "c655fd6f8d959f050fc752709c5172a68318787ae26c70d37b00a1caa7222907",
+    "raw": "3dcf4f6697545b74",
+    "lf": "3dcf4f6697545b74",
+    "crlf": "bf1934f6989d5cd4"
+  }
+]

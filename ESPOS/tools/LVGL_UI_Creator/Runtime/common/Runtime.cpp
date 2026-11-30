@@ -23,6 +23,15 @@ extern "C" { ui_compat_base* lvgl_runtime_compat_states = nullptr; }
 #include <Serialization/InteractionActions.h>
 #include <Serialization/ProjectDesign.h>
 #include <Serialization/FocusOrder.h>
+#if LVGL_VERSION_MAJOR == 9 && LVGL_VERSION_MINOR == 6
+#define LVSERIAL_SCREEN_VIEWPORT_96 1
+#include "ScreenViewport.h"
+#else
+#define LVSERIAL_SCREEN_VIEWPORT_96 0
+#endif
+#if LVSERIAL_USE_ADVANCED_KEYBOARD
+#include "ManagedKeyboardViewport.h"
+#endif
 #include <algorithm>
 #include <cmath>
 #include <cstring>
@@ -109,6 +118,9 @@ struct Screen
 {
     lv_obj_t *object = nullptr;
     int32_t width = 0, height = 0;
+#if LVSERIAL_SCREEN_VIEWPORT_96
+    lvgl_runtime_screen_viewport_t viewport{};
+#endif
     std::map<int, lv_obj_t *> objects;
     json definition;
     std::vector<std::unique_ptr<FocusSlot>> focus;
@@ -185,6 +197,9 @@ struct lvgl_runtime : Serialization::AssetProvider
 {
     Serialization::ResourceArena resources;
     lv_display_t *display = nullptr;
+#if LVSERIAL_SCREEN_VIEWPORT_96
+    lv_obj_t *viewport_backdrop = nullptr;
+#endif
     lv_obj_t *previous = nullptr;
     std::vector<std::unique_ptr<Screen>> screens;
     lvjson::Map<lvjson::String, std::unique_ptr<Image>> images;
@@ -199,6 +214,7 @@ struct lvgl_runtime : Serialization::AssetProvider
     size_t input_bytes = 0, navigation_target = SIZE_MAX;
     uint64_t load_us = 0, last_screen_load_us = 0, screen_loads = 0, screen_unloads = 0;
     bool lazy = false, unload_inactive = false, initialized = false;
+    bool fitting_keyboards = false;
     std::string error;
     bool updating = false;
     const void *Resolve(const json &asset) override;
@@ -222,6 +238,90 @@ struct lvgl_runtime : Serialization::AssetProvider
 };
 namespace
 {
+bool ManagedKeyboardRecord(const json& record)
+{
+    const auto keyboard=record.find("advancedKeyboard");
+    return keyboard!=record.end() && keyboard->is_object() && keyboard->value("screenManaged",false);
+}
+#if LVSERIAL_SCREEN_VIEWPORT_96
+void FitScreenViewport(lvgl_runtime& runtime, Screen& screen)
+{
+    if(!screen.object || !runtime.display || runtime.fitting_keyboards)return;
+    struct FitGuard {
+        bool& fitting;
+        explicit FitGuard(bool& value):fitting(value){fitting=true;}
+        ~FitGuard(){fitting=false;}
+    } guard(runtime.fitting_keyboards);
+#if LVSERIAL_USE_ADVANCED_KEYBOARD
+    struct Target { lv_obj_t* keyboard; lv_obj_t* field; bool reopen; int height; };
+    lvjson::Vector<Target> targets;
+    targets.reserve(static_cast<size_t>(std::count_if(screen.definition.at("obj").begin(),screen.definition.at("obj").end(),ManagedKeyboardRecord)));
+    for(const auto& record:screen.definition.at("obj")) {
+        if(!ManagedKeyboardRecord(record))continue;
+        const auto found=screen.objects.find(record.at("oid").get<int>());
+        if(found==screen.objects.end() || !found->second)continue;
+        auto* keyboard=found->second;
+        if(!lv_advanced_keyboard_is_instance(keyboard))continue;
+        const auto& base=record.at("base");
+        const int height=base.at("coords").value("height",240);
+        // Restore focus-reveal translations/scroll before changing geometry,
+        // then reveal again against the actual visible keyboard bounds. A
+        // dismissed keyboard stays dismissed throughout display rotation.
+        auto* target=lv_advanced_keyboard_get_textarea(keyboard);
+        const bool reopen=target && !lv_obj_is_hidden(keyboard);
+        targets.push_back({keyboard,target,reopen,height});
+    }
+    for(const auto& target:targets)if(target.field)lv_advanced_keyboard_set_textarea(target.keyboard,nullptr);
+#endif
+    if(!lvgl_runtime_fit_screen_viewport(screen.object,&screen.viewport,screen.width,screen.height))
+        throw std::invalid_argument("Cannot fit the authored screen viewport (custom root matrices are unsupported)");
+#if LVSERIAL_USE_ADVANCED_KEYBOARD
+    for(const auto& target:targets)if(lv_obj_is_valid(target.keyboard))
+        lvgl_runtime_fit_managed_keyboard_viewport(target.keyboard,target.height);
+    for(const auto& target:targets)if(target.reopen && lv_obj_is_valid(target.keyboard) && lv_obj_is_valid(target.field))
+        lv_advanced_keyboard_set_textarea(target.keyboard,target.field);
+#endif
+}
+void UpdateViewportBackdrop(lvgl_runtime& runtime)
+{
+    if(!runtime.display || !runtime.initialized)return;
+    auto* active=lv_display_get_screen_active(runtime.display);
+    bool owned=false;
+    for(const auto& screen:runtime.screens)if(screen->object==active){owned=true;break;}
+    if(!owned) {lvgl_runtime_update_viewport_backdrop(runtime.viewport_backdrop,nullptr);return;}
+    if(!runtime.viewport_backdrop) {
+        auto* backdrop=lvgl_runtime_create_viewport_backdrop(runtime.display);
+        if(!backdrop)throw std::bad_alloc();
+        Track(backdrop,&runtime.viewport_backdrop);
+    }
+    lvgl_runtime_update_viewport_backdrop(runtime.viewport_backdrop,active);
+}
+void ScreenViewportScreenEvent(lv_event_t* event)
+{
+    auto& runtime=*static_cast<lvgl_runtime*>(lv_event_get_user_data(event));
+    const auto code=lv_event_get_code(event);
+    if(code!=LV_EVENT_SCREEN_LOADED && code!=LV_EVENT_SCREEN_UNLOADED)return;
+    if(!runtime.initialized)return;
+    try {
+        if(code==LV_EVENT_SCREEN_LOADED)
+            for(auto& screen:runtime.screens)if(screen->object==lv_event_get_current_target(event))FitScreenViewport(runtime,*screen);
+        if(code==LV_EVENT_SCREEN_UNLOADED)lvgl_runtime_update_viewport_backdrop(runtime.viewport_backdrop,nullptr);
+        else UpdateViewportBackdrop(runtime);
+    } catch(const std::exception& error){runtime.error=error.what();}
+}
+void ScreenViewportDisplayEvent(lv_event_t* event)
+{
+    auto& runtime=*static_cast<lvgl_runtime*>(lv_event_get_user_data(event));
+    const auto code=lv_event_get_code(event);
+    if(code==LV_EVENT_DELETE) {runtime.display=nullptr;return;}
+    if(code!=LV_EVENT_RESOLUTION_CHANGED)return;
+    try {for(auto& screen:runtime.screens)FitScreenViewport(runtime,*screen);UpdateViewportBackdrop(runtime);}
+    catch(const std::exception& error){runtime.error=error.what();}
+}
+#else
+void FitScreenViewport(lvgl_runtime&, Screen&) {}
+void UpdateViewportBackdrop(lvgl_runtime&) {}
+#endif
 struct VariableBindingState
 {
     Variable* variable = nullptr;
@@ -720,11 +820,18 @@ void EnsureScreen(lvgl_runtime& runtime,size_t screen)
     Serialization::ProjectTries::Scope tries(runtime.tries);
     try {
         Track(lv_obj_create(nullptr),&state.object);
+#if LVSERIAL_SCREEN_VIEWPORT_96
+        state.viewport={};
+#endif
         Serialization::Screen::FromJSON(state.definition.value("canvas",state.definition.value("screen",json::object())),state.object);
+#if LVSERIAL_SCREEN_VIEWPORT_96
+        if(!lv_obj_add_event_cb(state.object,ScreenViewportScreenEvent,LV_EVENT_ALL,&runtime))throw std::bad_alloc();
+#endif
         lv_obj_set_pos(state.object,0,0);lv_screen_load(state.object);
         auto objects=Serialization::Page::FromJSON(state.definition);
         if(objects.size()!=state.definition["obj"].size())throw std::invalid_argument("Could not instantiate all widgets");
         for(size_t i=0;i<objects.size();++i)Track(objects[i],&state.objects[state.definition["obj"][i].at("oid").get<int>()]);
+        FitScreenViewport(runtime,state);
         for(const auto& widget:state.definition["obj"])if(widget.contains("hostPath")) {
             auto found=state.objects.find(widget.value("par",-1));auto* host=found==state.objects.end()?nullptr:found->second;
             if(!host)throw std::invalid_argument("Invalid internal widget parent");
@@ -847,12 +954,26 @@ void UnloadScreen(lvgl_runtime& runtime,size_t screen)
     auto& state=*runtime.screens.at(screen);if(!state.object){state.pending_unload=false;return;}
     if(runtime.navigation_target==screen || lv_display_get_screen_active(runtime.display)==state.object || lv_display_get_screen_prev(runtime.display)==state.object)
         throw std::invalid_argument("The active or transitioning screen cannot be unloaded");
+#if LVSERIAL_USE_ADVANCED_KEYBOARD
+    for(const auto& object:state.objects)if(object.second && lv_advanced_keyboard_is_instance(object.second) &&
+            lv_advanced_keyboard_get_textarea(object.second))lv_advanced_keyboard_set_textarea(object.second,nullptr);
+#endif
+    // Serialize mutable page state only after removing transient viewport
+    // transforms. A later lazy materialization must capture the original root,
+    // rather than multiply an already fitted scale/origin a second time.
+#if LVSERIAL_SCREEN_VIEWPORT_96
+    if(!lvgl_runtime_restore_screen_viewport(state.object,&state.viewport))
+        throw std::invalid_argument("The authored screen was deleted while restoring its logical viewport");
+#endif
     Serialization::ResourceScope resources(runtime.resources);Serialization::AssetScope assets(runtime);
     json records=json::array();
     for(const auto& original:state.definition.at("obj")) {
         const auto found=state.objects.find(original.at("oid").get<int>());
         if(found==state.objects.end()||!found->second)continue;
         auto saved=SnapshotObject(found->second);
+        // Runtime viewport fitting is transient. Lazy unload/reload must keep
+        // the authored height and styles, rather than capture a smaller panel.
+        if(ManagedKeyboardRecord(original) && original.contains("base"))saved["base"]=original.at("base");
         for(const auto* key:{"oid","par","hostPath","hostIndex"})if(original.contains(key))saved[key]=original.at(key);
         records.push_back(std::move(saved));
     }
@@ -1023,6 +1144,9 @@ const void *lvgl_runtime::Resolve(const json &asset)
 }
 lvgl_runtime::~lvgl_runtime()
 {
+#if LVSERIAL_SCREEN_VIEWPORT_96
+    if(display)lv_display_remove_event_cb_with_user_data(display,ScreenViewportDisplayEvent,this);
+#endif
     if(unload_timer)lv_timer_delete(unload_timer);
     for (auto &a : animations)
         if (a->timer)
@@ -1044,6 +1168,9 @@ lvgl_runtime::~lvgl_runtime()
     }
     if (previous)
         lv_obj_remove_event_cb_with_user_data(previous, Deleted, &previous);
+#if LVSERIAL_SCREEN_VIEWPORT_96
+    if(viewport_backdrop)lv_obj_delete(viewport_backdrop);
+#endif
 }
 extern "C"
 {
@@ -1173,6 +1300,10 @@ extern "C"
             if(!options||options->load_initial_screen){lv_screen_load(runtime->screens[initial]->object);ActivateFocus(*runtime,initial);}
             else {if(runtime->previous)lv_screen_load(runtime->previous);ActivateFocus(*runtime,SIZE_MAX);}
             runtime->load_us=Microseconds()-started;
+            UpdateViewportBackdrop(*runtime);
+#if LVSERIAL_SCREEN_VIEWPORT_96
+            if(!lv_display_add_event_cb(display,ScreenViewportDisplayEvent,LV_EVENT_ALL,runtime.get()))throw std::bad_alloc();
+#endif
             *output = runtime.release();
             Error(error, error_size, "");
             return true;

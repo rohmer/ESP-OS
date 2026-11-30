@@ -6,11 +6,16 @@ deadline or a schedule change, and dispatches callbacks to a lower-priority
 worker. User callbacks run outside the scheduler lock and cannot hold up the
 dispatcher by doing slow work.
 
-The service uses ESP-IDF's startup registration before FreeRTOS starts. Its
-tasks begin when the kernel starts, before `app_main`. Applications do not need
-a startup call or an `app_main` wrapper, and the trace recorder can run alongside
-it. `Scheduler::start()` is available and idempotent for applications that
-disable automatic startup in menuconfig.
+Built-in Minimal and Full applications start the service through Aspect after
+the SDK readiness gate. Aspect waits until the dispatcher reports its actual
+core and priority before dependent services start. Those applications expose
+the `espos_startup_uses_aspect` marker, which suppresses pre-scheduler creation.
+
+Legacy/custom applications without that marker, or returning false, retain
+ESP-IDF's pre-FreeRTOS initializer when `CONFIG_ESPOS_CRON_AUTOSTART=y`. No cron
+`app_main` wrapper is needed; tracing can coexist. Disabling the legacy automatic
+initializer does not disable the idempotent `Scheduler::start()` API or an
+explicit Aspect startup action.
 
 The public API is [CronScheduler.h](../components/cron_scheduler/include/espos/CronScheduler.h).
 Add `cron_scheduler` to another component's `REQUIRES` or `PRIV_REQUIRES`, and

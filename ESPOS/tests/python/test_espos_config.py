@@ -76,10 +76,11 @@ class ConfigurationTests(unittest.TestCase):
             self.assertFalse(config.dds)
             self.assertFalse(config.lwm2m)
             self.assertFalse(config.websocket)
+            self.assertFalse(config.esphome_api)
             self.assertFalse(config.fat_filesystem)
             # Each optional consumer includes its actual allocator dependency,
             # but never switches on Wi-Fi or the other consumer library.
-            for selected in ("vault", "amqp", "coap", "dds", "lwm2m", "websocket"):
+            for selected in ("vault", "amqp", "coap", "dds", "lwm2m", "websocket", "esphome_api"):
                 with self.subTest(profile=profile, selected=selected):
                     updated = deepcopy(document)
                     updated["libraries"][selected] = True
@@ -87,11 +88,25 @@ class ConfigurationTests(unittest.TestCase):
                     self.assertTrue(getattr(effective, selected))
                     self.assertTrue(effective.grasp)
                     self.assertEqual(effective.wifi_enabled, profile == "full")
-                    for other in ("vault", "amqp", "coap", "dds", "lwm2m", "websocket"):
+                    for other in ("vault", "amqp", "coap", "dds", "lwm2m", "websocket", "esphome_api"):
                         self.assertEqual(getattr(effective, other), selected == other)
         document = {"espos": {"name": "display-node", "profile": "full"},
                     "libraries": {"grasp": False}, "lvgl": {"enabled": True}}
         self.assertTrue(espos_config.validate(document).grasp)
+
+    def test_discovery_libraries_resolve_only_actual_dependencies(self):
+        for profile in ("minimal", "full"):
+            for selected in ({"ddns": True}, {"upnp": True}, {"ddns": True, "upnp": True}):
+                with self.subTest(profile=profile, selected=selected):
+                    config = espos_config.validate({"espos": {"name": "discovery-node", "profile": profile},
+                        "wifi": {"enabled": False}, "libraries": {"grasp": False, **selected}})
+                    self.assertEqual(config.ddns, selected.get("ddns", False))
+                    self.assertEqual(config.upnp, selected.get("upnp", False))
+                    self.assertEqual(config.grasp, selected.get("upnp", False))
+                    self.assertFalse(config.wifi_enabled)
+                    cmake = espos_config.cmake_source(config)
+                    for key in ("ddns", "upnp"):
+                        self.assertIn(f"set(ESPOS_USE_{key.upper()} {'ON' if selected.get(key, False) else 'OFF'})", cmake)
 
     def test_optional_task_scheduler_can_be_added_to_minimal_profile(self):
         document = {"espos": {"name": "task-node", "profile": "minimal"},
@@ -112,7 +127,7 @@ class ConfigurationTests(unittest.TestCase):
                             "libraries": {key: selected for key in espos_config.CORE_LIBRARIES}}
                 espos_config.generate(espos_config.validate(document), output)
                 cmake = (output / "espos_components.cmake").read_text()
-                for key in ("task_scheduler", "grasp", "vault", "amqp", "coap", "dds", "lwm2m", "websocket", "fat_filesystem"):
+                for key in ("task_scheduler", "grasp", "vault", "amqp", "coap", "dds", "lwm2m", "websocket", "esphome_api", "fat_filesystem"):
                     self.assertIn(f"set(ESPOS_USE_{key.upper()} {'ON' if selected else 'OFF'})", cmake)
                     self.assertEqual(cmake.count(f"set(ESPOS_USE_{key.upper()} "), 1)
 
@@ -126,7 +141,7 @@ class ConfigurationTests(unittest.TestCase):
             self.assertTrue(config.fat_filesystem)
             self.assertFalse(config.grasp)
             self.assertFalse(config.wifi_enabled)
-            for key in ("vault", "amqp", "coap", "dds", "lwm2m", "websocket"):
+            for key in ("vault", "amqp", "coap", "dds", "lwm2m", "websocket", "esphome_api"):
                 self.assertFalse(getattr(config, key))
             cmake = espos_config.cmake_source(config)
             self.assertIn("set(ESPOS_USE_FAT_FILESYSTEM ON)", cmake)
@@ -179,6 +194,18 @@ class ConfigurationTests(unittest.TestCase):
         self.assertEqual(legacy, explicit)
         self.assertEqual(espos_config.cpp_source(legacy), espos_config.cpp_source(explicit))
         self.assertEqual(espos_config.cmake_source(legacy), espos_config.cmake_source(explicit))
+
+    def test_configured_startup_propagates_bus_and_sensor_errors_before_readiness(self):
+        source = espos_config.cpp_source(espos_config.validate(self.document))
+        self.assertIn("esp_err_t initialize_configured_drivers_checked()", source)
+        self.assertIn("static const esp_err_t result = []() -> esp_err_t", source)
+        self.assertIn("if (bus_qwiic.status != ESP_OK) return bus_qwiic.status;", source)
+        self.assertIn("if (driver_status_0 != ESP_OK) return driver_status_0;", source)
+        self.assertIn("if (driver_status_1 != ESP_OK) return driver_status_1;", source)
+        self.assertLess(source.index("if (bus_qwiic.status"), source.index("add_i2c_driver<Bme680Driver>"))
+        self.assertLess(source.index("if (driver_status_0"), source.index("add_i2c_driver<Sht4xDriver>"))
+        self.assertIn("detail::publish_configured_drivers_status(result);", source)
+        self.assertIn("void initialize_configured_drivers() { (void)initialize_configured_drivers_checked(); }", source)
 
     def test_minimal_profile_generates_no_driver_or_display_selection(self):
         document = {"espos": {"name": "minimal-node", "profile": "minimal"}}

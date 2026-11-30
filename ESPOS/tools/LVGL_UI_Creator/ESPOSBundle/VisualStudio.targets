@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <!-- Imported last: the ESPOS solution builds the Git checkout through the
+       same build/package entry point as CMake and the command line. -->
+  <PropertyGroup>
+    <ESPOSUseGitHubUIDesigner Condition="'$(ESPOSUseGitHubUIDesigner)'=='' and Exists('$(MSBuildThisFileDirectory)upstream.json')">true</ESPOSUseGitHubUIDesigner>
+    <ESPOSUIDesignerBuildScript Condition="'$(ESPOSUIDesignerBuildScript)'==''">$(MSBuildThisFileDirectory)Build.ps1</ESPOSUIDesignerBuildScript>
+    <ESPOSUIDesignerRuntimeDirectory Condition="'$(ESPOSUIDesignerRuntimeDirectory)'==''">$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)runtime\windows-x64'))</ESPOSUIDesignerRuntimeDirectory>
+    <ESPOSUIDesignerPowerShell Condition="'$(ESPOSUIDesignerPowerShell)'==''">$(SystemRoot)\System32\WindowsPowerShell\v1.0\powershell.exe</ESPOSUIDesignerPowerShell>
+    <ESPOSUIDesignerJobs Condition="'$(ESPOSUIDesignerJobs)'==''">4</ESPOSUIDesignerJobs>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(ESPOSUseGitHubUIDesigner)'=='true'">
+    <BuildDependsOn>ESPOSBuildGitHubUIDesigner</BuildDependsOn>
+    <RebuildDependsOn>ESPOSBuildGitHubUIDesigner</RebuildDependsOn>
+    <BuildProjectReferences>false</BuildProjectReferences>
+    <!-- Fetch/update decisions belong to Git, not Visual Studio's local
+         source timestamp check. Ordinary Build must enter the wrapper too. -->
+    <DisableFastUpToDateCheck>true</DisableFastUpToDateCheck>
+    <LocalDebuggerCommand>$(ESPOSUIDesignerRuntimeDirectory)\UICreator.exe</LocalDebuggerCommand>
+    <LocalDebuggerWorkingDirectory>$(ESPOSUIDesignerRuntimeDirectory)</LocalDebuggerWorkingDirectory>
+    <DebuggerFlavor>WindowsLocalDebugger</DebuggerFlavor>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(ESPOSUseGitHubUIDesigner)'=='true'">
+    <ProjectReference Remove="@(ProjectReference)" />
+    <ProjectCapability Include="NoVCDefaultBuildUpToDateCheckProvider" />
+  </ItemGroup>
+  <Target Name="ESPOSBuildGitHubUIDesigner"
+          Condition="'$(ESPOSUseGitHubUIDesigner)'=='true' and '$(DesignTimeBuild)'!='true'">
+    <Error Condition="'$(Platform)'!='x64'"
+           Text="The ESPOS bundled UI Designer requires x64. Select the x64 solution platform before building." />
+    <Error Condition="'$(Configuration)'!='Debug' and '$(Configuration)'!='Release' and '$(Configuration)'!='RelWithDebInfo'"
+           Text="Choose Debug, Release or RelWithDebInfo for the ESPOS UI Designer." />
+    <Error Condition="!Exists('$(ESPOSUIDesignerBuildScript)')"
+           Text="The ESPOS UI Designer build script is missing: $(ESPOSUIDesignerBuildScript)" />
+    <Message Importance="high" Text="Updating and building the GitHub UI Designer, then refreshing Project Creator's bundled runtime." />
+    <Exec Command="&quot;$(ESPOSUIDesignerPowerShell)&quot; -NoProfile -ExecutionPolicy Bypass -File &quot;$(ESPOSUIDesignerBuildScript)&quot; -Configuration &quot;$(Configuration)&quot; -Jobs &quot;$(ESPOSUIDesignerJobs)&quot; -RuntimeDirectory &quot;$(ESPOSUIDesignerRuntimeDirectory)&quot;" />
+  </Target>
+</Project>

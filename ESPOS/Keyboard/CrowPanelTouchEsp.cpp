@@ -8,6 +8,9 @@
 #include "lvgl.h"
 #include "soc/gpio_sig_map.h"
 #include "soc/io_mux_reg.h"
+#if __has_include("espos_lvgl_config.h")
+#include "espos_lvgl_config.h"
+#endif
 
 namespace espos::keyboard {
 namespace {
@@ -17,8 +20,13 @@ constexpr auto sda_pin = GPIO_NUM_45;
 constexpr auto scl_pin = GPIO_NUM_46;
 constexpr auto reset_pin = GPIO_NUM_40;
 constexpr auto interrupt_pin = GPIO_NUM_42;
+#ifdef ESPOS_LVGL_WIDTH
+constexpr std::uint16_t panel_width = ESPOS_LVGL_WIDTH;
+constexpr std::uint16_t panel_height = ESPOS_LVGL_HEIGHT;
+#else
 constexpr std::uint16_t panel_width = 1024;
 constexpr std::uint16_t panel_height = 600;
+#endif
 
 struct TouchDriver {
     i2c_master_bus_handle_t bus = nullptr;

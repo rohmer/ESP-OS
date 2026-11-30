@@ -1,0 +1,8 @@
+cmake_minimum_required(VERSION 3.22)
+project(OtaManagerTests LANGUAGES CXX)
+enable_testing()
+find_package(Threads REQUIRED)
+add_subdirectory(../../components/ota_manager ota_manager)
+add_executable(ota_manager_tests Main.cpp)
+target_link_libraries(ota_manager_tests PRIVATE ota_manager Threads::Threads)
+add_test(NAME ota_manager_policies COMMAND ota_manager_tests)

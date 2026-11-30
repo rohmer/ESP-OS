@@ -101,6 +101,8 @@ idf_component_register(SRCS "ui.cpp" ${pb_serialization_sources} ${pb_runtime_so
     REQUIRES lvgl AdvancedKeyboard grasp
     PRIV_REQUIRES log heap
     EMBED_FILES "project.pb")
+include("${CMAKE_CURRENT_LIST_DIR}/runtime/Runtime/compat/ScalingInputCompat.cmake")
+espos_apply_scaling_input_compat()
 target_compile_features(${COMPONENT_LIB} PUBLIC cxx_std_20)
 set_target_properties(${COMPONENT_LIB} PROPERTIES C_STANDARD 99 C_STANDARD_REQUIRED YES
     CXX_STANDARD 20 CXX_STANDARD_REQUIRED YES CXX_EXTENSIONS NO)
@@ -111,10 +113,9 @@ target_compile_definitions(${COMPONENT_LIB} PRIVATE LVSERIAL_MINIMAL_RUNTIME=1 L
 target_compile_options(${COMPONENT_LIB} PRIVATE $<$<COMPILE_LANGUAGE:CXX>:-fexceptions>
     $<$<COMPILE_LANGUAGE:CXX>:-frtti> $<$<COMPILE_LANGUAGE:CXX>:-std=c++20>)
 )ESPOS";
-    output["CMakeLists.txt"] += InputModeCompatibilityCmake("runtime/LVSerial/Widgets/AdvancedKeyboard/TextareaInputMode.c");
     output["runtime/README.ESPOS.md"] = R"ESPOS(# ESP-OS Protobuf UI runtime
 
-This package contains the existing LVGL UI Creator device Protobuf renderer,
+This package contains the ESP-OS maintained Grasp-aware device Protobuf renderer,
 nanopb codec and typed document support. It links the ESP-OS LVGL 9.6 and
 AdvancedKeyboard components rather than including second copies. No editor,
 SDL, FreeType, filesystem image importer or JSON text input is needed on-device.
@@ -134,6 +135,10 @@ The shared JSON document, including keyboard records, variables, keys, strings,
 binary values and serialized JSON, uses Grasp's PreferExternal allocation policy.
 PSRAM is preferred after initialization; internal RAM is the fallback. The project
 must supply the ESP-OS grasp component. Its public JSON headers require C++20.
+The host editor and code generators come from the configured GitHub checkout;
+this deployment adapter retains ESP-OS-specific allocation behavior. Compatibility
+keyboard headers come from that checkout's pinned AdvancedKeyboard dependency.
+No portable keyboard implementation is embedded or compiled in this component.
 )ESPOS";
     return output;
 }

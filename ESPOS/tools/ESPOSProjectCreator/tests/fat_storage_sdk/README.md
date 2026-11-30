@@ -51,15 +51,17 @@ filesystem. It verifies the trace component's strong `__wrap_app_main` wins over
 the FAT fallback, links without duplicate entry points, and mounts storage
 before application file access. Use `--mode trace` to rerun it.
 
-For actual PlatformIO integration, run:
+To validate a complete Project Creator export, run from an activated ESP-IDF
+6.1 terminal:
 
 ```powershell
-python ESPOS/tools/ESPOSProjectCreator/tests/fat_storage_sdk/run_platformio_validation.py
+python ESPOS/tools/ESPOSProjectCreator/tests/fat_storage_sdk/run_native_export_validation.py
 ```
 
 That exports a project using the normal Creator executable to the workspace's
-`build/fat-config-pio` directory, outside the ESPOS source tree. It builds with
-real PlatformIO/SCons, records only `FLASH_EXTRA_IMAGES` through a fixture post
-script, and verifies that the FAT image matches the SDK flash manifest and
-contains current host data. A second ordinary build after editing a source file
-must repack the changed contents. No upload command or serial port is used.
+`build/fat-config-native` directory, outside the ESPOS source tree. It configures
+and builds with the exported native CMake presets, then verifies that the FAT
+image appears in both `flasher_args.json` and `flash_args` and contains current
+host data. A second ordinary build after editing a source file must repack the
+changed contents. Use `--sdk`, `--sdk-python`, `--tools` and `--cmake` for explicit
+tool paths. No upload command or serial port is used.

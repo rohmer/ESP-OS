@@ -2,14 +2,46 @@
 
 ESPOS contains ESP-IDF firmware and the Corpus Workbench desktop tools. Open [CorpusWorkbench.sln](CorpusWorkbench.sln) in Visual Studio to work on the desktop application. Open [ESPOS](ESPOS) as the ESP-IDF project directory for firmware development.
 
-Clone with the pinned AdvancedKeyboard dependency:
+Clone ESP-OS with its pinned library repositories and AdvancedKeyboard dependency:
 
 ```sh
 git clone --recurse-submodules https://github.com/rohmer/ESP-OS.git
 cd ESP-OS
 ```
 
-For an existing checkout, run `git submodule update --init --recursive`.
+For an existing checkout, initialize the pinned sources from the repository root:
+
+```sh
+git submodule sync --recursive
+git submodule update --init --recursive
+git submodule status --recursive
+```
+
+Run these commands after pulling ESP-OS updates as well. The component libraries,
+individual driver directories and `ESPOS/components/Drivers/Core` are separate
+submodules registered directly in ESP-OS. The `Drivers` directory keeps its
+aggregate build integration in the parent repository.
+Libraries stay at their existing component paths, so firmware builds and
+Project Creator use the checked-out sources directly. Project Creator exports
+source files and licenses without copying repository `.git` directories or
+submodule pointer files. Initialize the submodules before generating a project.
+
+The [library catalog](ESPOS/docs/library-repositories.md) lists all 44 separately
+versioned libraries, their repositories, dependencies, and component paths.
+
+Inspect the manifest libraries or initialize their recorded gitlink revisions:
+
+```sh
+python ESPOS/tools/libraries/setup_libraries.py
+python ESPOS/tools/libraries/setup_libraries.py --check
+python ESPOS/tools/libraries/setup_libraries.py --init
+```
+
+The helper checks all library worktrees before initialization and preserves
+local changes. It uses the parent checkout's pins; updating a remote branch is
+an explicit maintenance step outside this command. The existing AdvancedKeyboard
+dependency is initialized by the recursive Git commands above.
+
 Build outputs, local settings, generated user projects and compiled UI Creator
 bundles are excluded from source control. Build the editor using
 `ESPOS/tools/LVGL_UI_Creator/ESPOSBundle/Build.ps1` before launching it.
@@ -24,6 +56,8 @@ Third-party components retain their existing licenses and provenance notices.
 | [ESPOS/components/grasp](ESPOS/components/grasp/README.md) | Built-in C++ memory placement, PSRAM, buffers, containers and FreeRTOS helpers |
 | [ESPOS/components/vault](ESPOS/components/vault/README.md) | PBKDF2-HMAC-SHA256 password hashing, verification and cooperative verification |
 | [ESPOS/components/aspect](ESPOS/components/aspect/README.md) | Asynchronous application startup, dependencies, readiness groups, rollback and shutdown |
+| [ESPOS/components/sntp](ESPOS/components/sntp/README.md) | Native system-time synchronization, startup readiness and daily Cron resync |
+| [ESPOS/docs/startup.md](ESPOS/docs/startup.md) | Aspect-managed boot, early graphical progress, service readiness and application extensions |
 | [ESPOS/components/amqp](ESPOS/components/amqp/README.md) | AMQP 0-9-1 client for RabbitMQ, verified TLS transports, confirms and consumers |
 | [ESPOS/components/coap](ESPOS/components/coap/README.md) | CoAP UDP client/server, reliable datagrams, duplicate protection and binary codec |
 | [ESPOS/components/dds](ESPOS/components/dds/README.md) | DDS-XRCE client/agent integration, reliable/best-effort streams and bounded CDR |
@@ -62,17 +96,17 @@ still needs a configured external radio backend.
 
 The firmware's `espos.yaml`, `sdkconfig.*.defaults`, and `partitions.*.csv` files live beside its `CMakeLists.txt`. The default YAML selects a minimal ESP-OS application with Wi-Fi disabled. Set `wifi.enabled: true` to include Wi-Fi independently, or use `espos.profile: full` for the existing sensor, trie and optional keyboard services. See the [ESP-OS firmware guide](ESPOS/docs/freertos.md) for configuration and ESP32-P4/ESP32-S3 build commands.
 
-The Project Creator's **Libraries** tab selects Task Scheduler, grasp, Vault,
+The Project Creator's **Libraries** tab selects Task Scheduler, Grasp, Vault,
 AMQP, CoAP, DDS-XRCE, LwM2M and optional FreeRTOS core libraries for
 either firmware profile. The same options are available under `libraries` in
 YAML. See the [core library guide](ESPOS/docs/core-libraries.md).
 
-Use **grasp** for new firmware dynamic-memory ownership. It is built into
+Use **Grasp** for new firmware dynamic-memory ownership. It is built into
 both profiles by default and supports explicit internal RAM/PSRAM placement, checked
 buffers, typed owners and container/FreeRTOS adapters. See the
 [memory guide](ESPOS/docs/memory-management.md),
 [examples](ESPOS/examples/grasp/README.md) and
-[test suite](ESPOS/components/grasp/tests/README.md). Browse **Firmware → grasp
+[test suite](ESPOS/components/grasp/tests/README.md). Browse **Firmware → Grasp
 memory management** in the solution for its locally included source.
 
 The **Trace** tab enables the optional firmware recorder and opens ESP-OS Trace
@@ -104,6 +138,14 @@ install the Visual Studio C++ desktop workload, CMake, and Ninja, then run:
 The default executable is `ESPOS/build/project-creator/bin/ESPOSProjectCreator.exe`.
 The tool guide also covers Linux/macOS builds using SDL2, local LVGL source,
 and generator tests. Generated firmware uses ESP-IDF 6.1.x.
+
+Build and upload firmware directly with the official **ESP-IDF 6.1.x** SDK.
+Project Creator discovers the SDK, its Python environment and native toolchain;
+use **Build tools** to select a custom installation. Generated projects include
+CMake presets. Existing generated projects migrate to ESP-IDF during regeneration,
+with obsolete integration files backed up and application code preserved.
+The [Project Creator guide](ESPOS/tools/ESPOSProjectCreator/README.md) covers
+SDK setup, builds, uploads and migration.
 
 Its **UI Designer** tab opens the [bundled LVGL UI Creator](ESPOS/tools/LVGL_UI_Creator/ESPOS-INTEGRATION.md).
 Choose compiled C or Protobuf with runtime libraries, then use the editor's

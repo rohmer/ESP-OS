@@ -1,6 +1,5 @@
 """Prepare an isolated graphical QEMU build without replacing hardware settings."""
 import argparse
-import configparser
 import hashlib
 import json
 from pathlib import Path
@@ -32,35 +31,46 @@ CONFIG_SPIRAM_BOOT_INIT=y
 CONFIG_SPIRAM_USE_MALLOC=y
 CONFIG_SPIRAM_MEMTEST=n
 '''
+QEMU_UART_CONSOLE = '''# QEMU exposes UART0, not the USB Serial/JTAG PHY.
+# Its USB connection monitor waits for unsupported BBPLL calibration at boot.
+CONFIG_ESP_CONSOLE_USB_CDC=n
+CONFIG_ESP_CONSOLE_USB_SERIAL_JTAG=n
+CONFIG_ESP_CONSOLE_UART_CUSTOM=n
+CONFIG_ESP_CONSOLE_NONE=n
+CONFIG_ESP_CONSOLE_UART_DEFAULT=y
+CONFIG_ESP_CONSOLE_SECONDARY_USB_SERIAL_JTAG=n
+CONFIG_ESP_CONSOLE_SECONDARY_NONE=y
+CONFIG_USJ_NO_AUTO_LS_ON_CONNECTION=n
+CONFIG_USJ_ENABLE_USB_SERIAL_JTAG=n
+'''
+QEMU_CONSOLE_VALUES = dict(line.split('=', 1) for line in QEMU_UART_CONSOLE.splitlines()
+                           if line.startswith('CONFIG_'))
+QEMU_CONSOLE_ALIASES = {
+    'CONFIG_CONSOLE_UART_DEFAULT': 'CONFIG_ESP_CONSOLE_UART_DEFAULT',
+    'CONFIG_CONSOLE_UART_CUSTOM': 'CONFIG_ESP_CONSOLE_UART_CUSTOM',
+    'CONFIG_CONSOLE_UART_NONE': 'CONFIG_ESP_CONSOLE_NONE',
+    'CONFIG_ESP_CONSOLE_UART_NONE': 'CONFIG_ESP_CONSOLE_NONE',
+}
 
-LEGACY_COMPONENT_ROOTS = '''if(espos_core_library_components AND (ESPOS_PROFILE STREQUAL "minimal" OR NOT ESPOS_USE_WIFI))
-    list(APPEND COMPONENTS main ${espos_core_library_components})
-    list(REMOVE_DUPLICATES COMPONENTS)
-endif()'''
-PLATFORMIO_COMPONENT_ROOTS = '''# ESPOS_PLATFORMIO_COMPONENT_ROOTS v1
-# PlatformIO needs its C/C++/ASM environment component in the CMake codemodel.
-# An explicit component list bypasses its patched default minimal roots.
-if((espos_core_library_components OR ESPOS_PLATFORMIO)
-        AND (ESPOS_PROFILE STREQUAL "minimal" OR NOT ESPOS_USE_WIFI OR COMPONENTS))
-    list(APPEND COMPONENTS main ${espos_core_library_components})
-    if(ESPOS_PLATFORMIO)
-        list(APPEND COMPONENTS __pio_env)
-    endif()
-    list(REMOVE_DUPLICATES COMPONENTS)
-endif()'''
 
-
-def platformio_component_roots(cmake):
-    """Upgrade only the known generated selection block, preserving custom code."""
-    if '# ESPOS_PLATFORMIO_COMPONENT_ROOTS v1' in cmake:
-        return cmake
-    if cmake.count(LEGACY_COMPONENT_ROOTS) != 1:
-        return cmake
-    cmake = cmake.replace(LEGACY_COMPONENT_ROOTS, PLATFORMIO_COMPONENT_ROOTS, 1)
-    condition = 'if(NOT component STREQUAL "main" AND NOT component IN_LIST espos_core_library_components)'
-    return cmake.replace(condition, 'if(NOT component STREQUAL "main" AND NOT component IN_LIST espos_core_library_components\n'
-                         '                AND NOT (ESPOS_PLATFORMIO AND component STREQUAL "__pio_env"))', 1)
-
+def check_ui_console_requirements(requirements):
+    # Root CMake appends this authored file again after the QEMU defaults.
+    # Reject conflicting console choices instead of silently changing the UI
+    # or allowing its later defaults to restore the unsupported USB monitor.
+    for line in requirements.splitlines():
+        line = line.strip()
+        if line.startswith('# CONFIG_') and line.endswith(' is not set'):
+            name, value = line[2:-len(' is not set')], 'n'
+        elif line.startswith('CONFIG_') and '=' in line:
+            name, value = (part.strip() for part in line.split('=', 1))
+        else:
+            continue
+        canonical = QEMU_CONSOLE_ALIASES.get(name, name)
+        expected = QEMU_CONSOLE_VALUES.get(canonical)
+        if expected is not None and value != expected:
+            raise ValueError('The returned UI requires ' + name + '=' + value +
+                             ', which is unsupported by graphical QEMU. Its UI SDK requirements '
+                             'must use UART0 with no secondary console; project files were not changed.')
 
 def prefer_defined_ui(keyboard):
     # Early QEMU preparation appended this adapter after an existing UI hook,
@@ -114,7 +124,7 @@ def trie_runtime_upgrade(project, source):
     return path, backup, original, updated
 
 
-def prepare(project, source, backend, live_trace=False):
+def prepare(project, source, live_trace=False):
     project, source = project.resolve(strict=True), source.resolve(strict=True)
     metadata = json.loads(checked(project, 'project.json').read_text(encoding='utf-8'))
     if metadata.get('generator') != 'ESPOS Project Creator' or metadata.get('target') != 'esp32s3':
@@ -124,8 +134,7 @@ def prepare(project, source, backend, live_trace=False):
     for relative in ['.creator/qemu/upgrades', 'CMakeLists.txt', 'main/CMakeLists.txt', 'Keyboard/CMakeLists.txt',
                      'Keyboard/QemuStartupEsp.cpp', 'Keyboard/QemuDisplayEsp.cpp',
                      '.creator/qemu/config.yaml', '.creator/qemu/sdkconfig.defaults',
-                     '.creator/qemu/platformio.ini', '.creator/qemu/partitions.csv',
-                     '.creator/qemu/sdkconfig-native', '.creator/qemu/sdkconfig-platformio']:
+                     '.creator/qemu/partitions.csv', '.creator/qemu/sdkconfig-native']:
         checked(project, relative)
     support = {}
     for name in ['QemuStartupEsp.cpp', 'QemuDisplayEsp.cpp']:
@@ -133,9 +142,6 @@ def prepare(project, source, backend, live_trace=False):
     main_path, keyboard_path = project/'main/CMakeLists.txt', project/'Keyboard/CMakeLists.txt'
     original_main = main_path.read_text(encoding='utf-8')
     original_keyboard = keyboard_path.read_text(encoding='utf-8')
-    root_path = project/'CMakeLists.txt'
-    original_root = root_path.read_text(encoding='utf-8') if root_path.is_file() else ''
-    updated_root = platformio_component_roots(original_root) if backend == 'platformio' else original_root
     runtime_upgrade = trie_runtime_upgrade(project, source)
     updated_keyboard = original_keyboard
     updated_main = original_main
@@ -168,12 +174,28 @@ endif()
     document = yaml.safe_load(checked(project, 'espos.yaml').read_text(encoding='utf-8'))
     if not isinstance(document, dict):
         raise ValueError('Project YAML must be a mapping')
-    for name in ['espos', 'wifi', 'lvgl', 'trace']:
+    for name in ['espos', 'wifi', 'lvgl', 'trace', 'sntp']:
         if not isinstance(document.get(name, {}), dict):
             raise ValueError('Project YAML section must be a mapping: ' + name)
+    automatic_sntp = False
+    if 'sntp' in document:
+        automatic_sntp = document['sntp'].get('enabled', False)
+        if type(automatic_sntp) is not bool:
+            raise ValueError('sntp.enabled must be true or false')
+        # This UART-based emulator has no usable Wi-Fi station. Disable only
+        # the managed startup policy in the derived config; retain the library
+        # and all server/schedule preferences for manual application use.
+        document['sntp']['enabled'] = False
     document.setdefault('espos', {})['profile'] = 'full'
     document.setdefault('wifi', {})['enabled'] = False
     document.setdefault('lvgl', {})['enabled'] = True
+    # New projects have a physical-board profile. Keep the UART framebuffer's
+    # geometry and hardware dependencies separate without introducing new YAML
+    # keys into exports whose older parser only accepts lvgl.enabled.
+    display_parser = checked(project, 'tools/python/espos_config.py')
+    if display_parser.is_file() and 'ESPOS_LVGL_CONFIGURATION v1' in display_parser.read_text(encoding='utf-8'):
+        document['lvgl'].update(board='custom', width=800, height=480, rotation=0,
+                                buffer_lines=16, double_buffer=False)
     if live_trace:
         parser = checked(project, 'tools/python/espos_config.py')
         component = checked(project, 'components/espos_trace/CMakeLists.txt')
@@ -207,7 +229,13 @@ endif()
         requirements = checked(project, 'components/GeneratedUI/espos_ui_sdkconfig.defaults')
         if not requirements.is_file():
             raise ValueError('The returned UI is missing its LVGL build requirements. Send it again from UI Creator.')
-        defaults += '\n# LVGL features required by the returned UI\n' + requirements.read_text(encoding='utf-8') + '\n'
+        ui_defaults = requirements.read_text(encoding='utf-8')
+        check_ui_console_requirements(ui_defaults)
+        defaults += '\n# LVGL features required by the returned UI\n' + ui_defaults + '\n'
+    # Disabling only USJ_ENABLE is not enough; the secondary console selects
+    # it and forces the startup monitor into the link whenever the USB driver
+    # is present (including via tracing).
+    defaults += '\n' + QEMU_UART_CONSOLE
     state.mkdir(parents=True, exist_ok=True)
     if runtime_upgrade:
         path, backup, original, updated = runtime_upgrade
@@ -215,8 +243,7 @@ endif()
         write_changed(path, updated)
         print('Updated the unmodified trie runtime to recognize an empty optional model partition; original source backed up.', flush=True)
     # Back up only files changed by the compatibility upgrade, once per original content.
-    for path, original, updated in [(root_path, original_root, updated_root),
-                                    (main_path, original_main, updated_main),
+    for path, original, updated in [(main_path, original_main, updated_main),
                                     (keyboard_path, original_keyboard, updated_keyboard)]:
         if updated != original:
             digest = hashlib.sha256(original.encode()).hexdigest()[:12]
@@ -230,7 +257,7 @@ endif()
     write_changed(state/'config.yaml', yaml.safe_dump(document, sort_keys=False, allow_unicode=True))
     old_defaults = (state/'sdkconfig.defaults').read_text() if (state/'sdkconfig.defaults').is_file() else ''
     if old_defaults != defaults:
-        for name in ['sdkconfig-native', 'sdkconfig-platformio']:
+        for name in ['sdkconfig-native']:
             path = state/name
             if path.exists():
                 saved = state/'upgrades'/(name+'-'+hashlib.sha256(path.read_bytes()).hexdigest()[:12])
@@ -238,28 +265,8 @@ endif()
                 path.unlink()
     write_changed(state/'sdkconfig.defaults', defaults)
     write_changed(state/'partitions.csv', partitions)
-    if backend == 'platformio':
-        config = configparser.ConfigParser(interpolation=None)
-        config.read(checked(project, 'platformio.ini'), encoding='utf-8')
-        if not config.has_section('env:espos'):
-            raise ValueError('The project has no PlatformIO espos environment')
-        config['env:espos-qemu'] = dict(config['env:espos'])
-        del config['env:espos']
-        config.setdefault('platformio', {})
-        config['platformio']['default_envs'] = 'espos-qemu'
-        config['platformio']['build_dir'] = str(state/'pio-build')
-        section = config['env:espos-qemu']
-        section['board_build.cmake_extra_args'] = ('-DESPOS_PLATFORMIO=ON -DESPOS_QEMU_DISPLAY=ON '
-            '-DESPOS_CONFIG='+(state/'config.yaml').as_posix()+' '
-            '-DSDKCONFIG_DEFAULTS='+(state/'sdkconfig.defaults').as_posix())
-        section['board_build.esp-idf.sdkconfig_path'] = (state/'sdkconfig-platformio').as_posix()
-        section['board_build.partitions'] = (state/'partitions.csv').as_posix()
-        section['board_build.flash_size'] = '8MB'
-        section['board_upload.flash_size'] = '8MB'
-        import io
-        output = io.StringIO()
-        config.write(output)
-        write_changed(state/'platformio.ini', output.getvalue())
+    if automatic_sntp:
+        print('Automatic SNTP is not started in QEMU because this emulator has no Wi-Fi station; hardware time-sync settings are unchanged.', flush=True)
     print('Prepared a separate Full + LVGL QEMU keyboard build. Hardware YAML, SDK configuration and build output are preserved.', flush=True)
 
 
@@ -267,11 +274,10 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--project', required=True, type=Path)
     parser.add_argument('--source', required=True, type=Path)
-    parser.add_argument('--backend', choices=['native','platformio'], default='native')
     parser.add_argument('--live-trace', action='store_true', help='Enable console trace streaming in the QEMU-only overlay')
     arguments = parser.parse_args()
     try:
-        prepare(arguments.project, arguments.source, arguments.backend, arguments.live_trace)
+        prepare(arguments.project, arguments.source, arguments.live_trace)
     except (OSError, ValueError, KeyError, subprocess.CalledProcessError) as error:
         print('QEMU preparation: '+str(error), file=sys.stderr)
         raise SystemExit(1)

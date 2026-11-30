@@ -175,9 +175,208 @@ std::string ComponentCmake(const std::set<fs::path>& files, bool keyboard) {
     output += ")\n"
         "target_compile_features(${COMPONENT_LIB} PUBLIC c_std_11)\n"
         "target_compile_definitions(${COMPONENT_LIB} PRIVATE UI_USE_STATIC_TEXT=1)\n";
+    if (files.count("espos_managed_keyboard.c"))
+        output += "# The ESP-OS wrapper fits project-managed keyboards to the hardware viewport.\n"
+            "set_property(SOURCE ui.c APPEND PROPERTY COMPILE_DEFINITIONS\n"
+            "    ui_init=espos_generated_ui_init ui_deinit=espos_generated_ui_deinit)\n";
+    if (files.count("_espos/ScalingInputCompat.cmake"))
+        output += "include(\"${CMAKE_CURRENT_LIST_DIR}/_espos/ScalingInputCompat.cmake\")\n"
+            "espos_apply_scaling_input_compat()\n";
     if (files.count("advanced_keyboard/TextareaInputMode.c"))
         output += ESPOSProtobuf::InputModeCompatibilityCmake("advanced_keyboard/TextareaInputMode.c");
     return output;
+}
+
+// The upstream generator uses authored logical coordinates. Fit their whole
+// rendered tree without rewriting the document, font assets or child geometry.
+// Immutable design dimensions and per-instance baselines prevent resize drift.
+std::string CompiledManagedKeyboardSource(const json& document) {
+    std::ostringstream records, screens;
+    size_t count = 0;
+    for (size_t screen = 0; screen < Serialization::ProjectScreens::Count(document); ++screen) {
+        const auto& definition = Serialization::ProjectScreens::Multiple(document) ? document.at("screens").at(screen) : document;
+        const auto canvas = definition.value("canvas", definition.value("screen", json::object()));
+        screens << "    {" << canvas.value("width", 320) << ", " << canvas.value("height", 240) << "},\n";
+        if (!definition.contains("obj")) continue;
+        for (const auto& record : definition.at("obj")) {
+            if (!record.contains("advancedKeyboard") || !record.at("advancedKeyboard").value("screenManaged", false)) continue;
+            const auto height = record.at("base").at("coords").at("height").get<int32_t>();
+            records << "    {" << screen << ", " << record.at("oid").get<int32_t>() << ", " << height << "},\n";
+            ++count;
+        }
+    }
+    return std::string("#define ESPOS_UI_MANAGED_KEYBOARD_COUNT ") + std::to_string(count) + "\n" +
+        "#define ESPOS_UI_SCREEN_COUNT " + std::to_string(Serialization::ProjectScreens::Count(document)) + "\n" +
+        R"ESPOS(/* ESPOS_SCREEN_VIEWPORT v1: whole-UI aspect fit from the immutable authored canvas. */
+#include "ui.h"
+#include "espos_ui_viewport.h"
+#if ESPOS_UI_MANAGED_KEYBOARD_COUNT
+#include "advanced_keyboard/include/lv_advanced_keyboard.h"
+#include "espos_managed_keyboard_viewport.h"
+#endif
+
+bool espos_generated_ui_init(void);
+void espos_generated_ui_deinit(void);
+
+static const struct { int32_t width, height; } espos_screen_designs[] = {
+)ESPOS" + screens.str() + R"ESPOS(};
+static lvgl_runtime_screen_viewport_t espos_screen_baselines[ESPOS_UI_SCREEN_COUNT];
+static lv_obj_t *espos_watched_screens[ESPOS_UI_SCREEN_COUNT];
+static lv_display_t *espos_managed_display;
+static lv_obj_t *espos_viewport_backdrop;
+static bool espos_managed_refitting;
+
+#if ESPOS_UI_MANAGED_KEYBOARD_COUNT
+typedef struct {
+    size_t screen;
+    int32_t object_id;
+    int32_t authored_height;
+} espos_managed_keyboard_t;
+
+static const espos_managed_keyboard_t espos_managed_keyboards[] = {
+)ESPOS" + records.str() + R"ESPOS(};
+static lv_obj_t *espos_managed_fields[ESPOS_UI_MANAGED_KEYBOARD_COUNT];
+static bool espos_managed_reopen[ESPOS_UI_MANAGED_KEYBOARD_COUNT];
+#endif
+
+static void espos_viewport_backdrop_deleted(lv_event_t *event)
+{
+    (void)event;
+    espos_viewport_backdrop = NULL;
+}
+
+static bool espos_update_viewport_backdrop(void)
+{
+    lv_obj_t *active = espos_managed_display ? lv_display_get_screen_active(espos_managed_display) : NULL;
+    bool owned = false;
+    for (size_t i = 0; i < ESPOS_UI_SCREEN_COUNT; ++i)
+        if (ui_get_screen(i) == active && active) { owned = true; break; }
+    if (!owned) { lvgl_runtime_update_viewport_backdrop(espos_viewport_backdrop, NULL); return true; }
+    if (!espos_viewport_backdrop) {
+        espos_viewport_backdrop = lvgl_runtime_create_viewport_backdrop(espos_managed_display);
+        if (!espos_viewport_backdrop) return false;
+        if (!lv_obj_add_event_cb(espos_viewport_backdrop, espos_viewport_backdrop_deleted, LV_EVENT_DELETE, NULL)) {
+            lv_obj_delete(espos_viewport_backdrop); return false;
+        }
+    }
+    lvgl_runtime_update_viewport_backdrop(espos_viewport_backdrop, active);
+    return true;
+}
+
+static bool espos_refit_managed_keyboards(void)
+{
+    if (espos_managed_refitting) return true;
+    espos_managed_refitting = true;
+    bool fitted = true;
+#if ESPOS_UI_MANAGED_KEYBOARD_COUNT
+    /* Restore every Reveal before changing a shared screen transform. */
+    for (size_t i = 0; i < ESPOS_UI_MANAGED_KEYBOARD_COUNT; ++i) {
+        const espos_managed_keyboard_t *definition = &espos_managed_keyboards[i];
+        lv_obj_t *keyboard = ui_get_object(definition->screen, definition->object_id);
+        espos_managed_fields[i] = keyboard ? lv_advanced_keyboard_get_textarea(keyboard) : NULL;
+        espos_managed_reopen[i] = keyboard && espos_managed_fields[i] && !lv_obj_is_hidden(keyboard);
+        if (espos_managed_fields[i]) lv_advanced_keyboard_set_textarea(keyboard, NULL);
+    }
+#endif
+    for (size_t i = 0; i < ESPOS_UI_SCREEN_COUNT; ++i) {
+        lv_obj_t *screen = ui_get_screen(i);
+        if (screen && !lvgl_runtime_fit_screen_viewport(screen, &espos_screen_baselines[i],
+                espos_screen_designs[i].width, espos_screen_designs[i].height)) fitted = false;
+    }
+#if ESPOS_UI_MANAGED_KEYBOARD_COUNT
+    for (size_t i = 0; i < ESPOS_UI_MANAGED_KEYBOARD_COUNT; ++i) {
+        const espos_managed_keyboard_t *definition = &espos_managed_keyboards[i];
+        lv_obj_t *keyboard = ui_get_object(definition->screen, definition->object_id);
+        if (keyboard) lvgl_runtime_fit_managed_keyboard_viewport(keyboard, definition->authored_height);
+    }
+    for (size_t i = 0; i < ESPOS_UI_MANAGED_KEYBOARD_COUNT; ++i) {
+        const espos_managed_keyboard_t *definition = &espos_managed_keyboards[i];
+        lv_obj_t *keyboard = ui_get_object(definition->screen, definition->object_id);
+        if (keyboard && espos_managed_reopen[i] && lv_obj_is_valid(espos_managed_fields[i]))
+            lv_advanced_keyboard_set_textarea(keyboard, espos_managed_fields[i]);
+    }
+#endif
+    if (!espos_update_viewport_backdrop()) fitted = false;
+    espos_managed_refitting = false;
+    return fitted;
+}
+
+static void espos_viewport_screen_event(lv_event_t *event)
+{
+    const lv_event_code_t code = lv_event_get_code(event);
+    if (code == LV_EVENT_SCREEN_LOADED) (void)espos_refit_managed_keyboards();
+    else if (code == LV_EVENT_SCREEN_UNLOADED) lvgl_runtime_update_viewport_backdrop(espos_viewport_backdrop, NULL);
+}
+
+static void espos_managed_display_event(lv_event_t *event)
+{
+    const lv_event_code_t code = lv_event_get_code(event);
+    if (code == LV_EVENT_DELETE) espos_managed_display = NULL;
+    else if (code == LV_EVENT_RESOLUTION_CHANGED) (void)espos_refit_managed_keyboards();
+}
+
+static void espos_unwatch_managed_display(void)
+{
+    if (espos_managed_display)
+        lv_display_remove_event_cb_with_user_data(espos_managed_display, espos_managed_display_event, NULL);
+    espos_managed_display = NULL;
+}
+
+bool ui_init(void)
+{
+    espos_unwatch_managed_display();
+    if (!espos_generated_ui_init()) return false;
+    espos_managed_display = lv_display_get_default();
+    if (!espos_managed_display || !lv_display_add_event_cb(espos_managed_display, espos_managed_display_event, LV_EVENT_ALL, NULL)) {
+        espos_managed_display = NULL;
+        espos_generated_ui_deinit();
+        return false;
+    }
+    for (size_t i = 0; i < ESPOS_UI_SCREEN_COUNT; ++i) {
+        lv_obj_t *screen = ui_get_screen(i);
+        if (screen != espos_watched_screens[i]) {
+            espos_screen_baselines[i].captured = false;
+            espos_watched_screens[i] = screen;
+            if (screen && !lv_obj_add_event_cb(screen, espos_viewport_screen_event, LV_EVENT_ALL, NULL)) {
+                ui_deinit(); return false;
+            }
+        }
+    }
+    if (!espos_refit_managed_keyboards()) { ui_deinit(); return false; }
+    return true;
+}
+
+void ui_deinit(void)
+{
+    espos_unwatch_managed_display();
+    if (espos_viewport_backdrop) lv_obj_delete(espos_viewport_backdrop);
+    espos_generated_ui_deinit();
+    for (size_t i = 0; i < ESPOS_UI_SCREEN_COUNT; ++i) {
+        espos_screen_baselines[i].captured = false;
+        espos_watched_screens[i] = NULL;
+    }
+}
+)ESPOS";
+}
+
+// Modern snapshots store local overrides in nativeStyles. Legacy "style" and
+// button state styles also contain resolved theme defaults, which the upstream
+// C generator otherwise interprets as authored overrides (including gradients).
+// Normalize only the device copy; keep the editable project byte-for-byte in
+// the same JSON representation so old documents and future editing keep working.
+void PrepareCompiledStyles(json& value) {
+    if (value.is_array()) {
+        for (auto& child : value) PrepareCompiledStyles(child);
+    } else if (value.is_object()) {
+        // Includes nested partBases passed directly to Generator::base().
+        if (Serialization::HasNativeStyleSnapshot(value)) value.erase("style");
+        auto base = value.find("base");
+        if (base != value.end() && base->is_object() && Serialization::HasNativeStyleSnapshot(*base)) {
+            auto button = value.find("button");
+            if (button != value.end() && button->is_object()) button->erase("styles");
+        }
+        for (auto& child : value) PrepareCompiledStyles(child);
+    }
 }
 
 void EmbedBuiltinPrediction(json& document) {
@@ -250,11 +449,27 @@ Result Send(json document, const fs::path& sourceDirectory, const fs::path& proj
     generator.SetSourceDirectory(sourceDirectory.u8string());
     json summary;
     auto exported = Serialization::ProjectScreens::Device(document);
+    if (format == "c") PrepareCompiledStyles(exported);
     EmbedBuiltinPrediction(exported);
     if (!generator.LoadProject(exported) || !generator.Preflight(summary))
         throw std::runtime_error(generator.GetLastError());
     if (format == "c") {
         if (!generator.ExportProject(stage.path.u8string())) throw std::runtime_error(generator.GetLastError());
+        const auto managedKeyboard = CompiledManagedKeyboardSource(exported);
+        if (!managedKeyboard.empty()) {
+            const auto resources = ESPOSProtobuf::Files();
+            const auto viewport = resources.find("runtime/Runtime/common/ManagedKeyboardViewport.h");
+            const auto screenViewport = resources.find("runtime/Runtime/common/ScreenViewport.h");
+            if (viewport == resources.end() || screenViewport == resources.end()) throw std::runtime_error("The ESP-OS runtime lacks the shared screen/keyboard viewport helpers");
+            Write(stage.path / "espos_managed_keyboard.c", managedKeyboard);
+            Write(stage.path / "espos_managed_keyboard_viewport.h", viewport->second);
+            Write(stage.path / "espos_ui_viewport.h", screenViewport->second);
+            for(const auto* name : {"ScalingInputCompat.py", "ScalingInputCompat.cmake"}) {
+                const auto inputCompat = resources.find(std::string("runtime/Runtime/compat/") + name);
+                if(inputCompat == resources.end())throw std::runtime_error("The ESP-OS runtime lacks scaling input compatibility resources");
+                Write(stage.path / "_espos" / name,inputCompat->second);
+            }
+        }
     } else {
         Serialization::ProjectTries::PruneUnused(exported);
         exported["runtimeTarget"] = "9.6";

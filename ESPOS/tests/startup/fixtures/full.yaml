@@ -1,0 +1,4 @@
+espos: {name: startup-full, profile: full}
+wifi: {enabled: false}
+i2c: []
+drivers: []

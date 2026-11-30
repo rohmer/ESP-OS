@@ -1,0 +1,24 @@
+{
+  "sdk": "ESP-IDF 6.1.1",
+  "target": "esp32s3",
+  "linked_symbols": {
+    "4http6Client7perform": true,
+    "4http6Server5start": true,
+    "4mdns7Service5start": true,
+    "11mqtt_outbox6Outbox7enqueue": true,
+    "11mqtt_outbox6Outbox4pump": true,
+    "mdns_init": true,
+    "httpd_ssl_start": true,
+    "esp_http_client_open": true,
+    "mbedtls_pk_check_pair": true
+  },
+  "image_bytes": 667152,
+  "build_log": "build/network-services-idf-rebuild.log",
+  "native_tests": {
+    "mdns": 1,
+    "http": 2,
+    "mqtt_outbox": 13
+  },
+  "root_glue_native_tests": 6,
+  "hardware_flashed": false
+}

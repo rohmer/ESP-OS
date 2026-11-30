@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
+  <title>ESP-OS Project Creator</title>
+  <desc>A mint microchip with a white E and a teal creation badge on a navy tile.</desc>
+  <rect x="24" y="24" width="464" height="464" rx="104" fill="#091722"/>
+  <rect x="24" y="24" width="464" height="464" rx="104" fill="none" stroke="#214858" stroke-width="4"/>
+  <rect x="112" y="124" width="288" height="288" rx="54" fill="#06111b"/>
+  <g stroke="#45cdb1" stroke-width="20" stroke-linecap="round">
+    <line x1="188" y1="82" x2="188" y2="112"/>
+    <line x1="256" y1="82" x2="256" y2="112"/>
+    <line x1="324" y1="82" x2="324" y2="112"/>
+    <line x1="188" y1="400" x2="188" y2="430"/>
+    <line x1="256" y1="400" x2="256" y2="430"/>
+    <line x1="324" y1="400" x2="324" y2="430"/>
+    <line x1="82" y1="188" x2="112" y2="188"/>
+    <line x1="82" y1="256" x2="112" y2="256"/>
+    <line x1="82" y1="324" x2="112" y2="324"/>
+    <line x1="400" y1="188" x2="430" y2="188"/>
+    <line x1="400" y1="256" x2="430" y2="256"/>
+    <line x1="400" y1="324" x2="430" y2="324"/>
+  </g>
+  <rect x="112" y="112" width="288" height="288" rx="54" fill="#123342" stroke="#45cdb1" stroke-width="16"/>
+  <g fill="#f1f7fb">
+    <rect x="174" y="168" width="36" height="176" rx="12"/>
+    <rect x="174" y="168" width="145" height="36" rx="12"/>
+    <rect x="174" y="238" width="118" height="36" rx="12"/>
+    <rect x="174" y="308" width="145" height="36" rx="12"/>
+  </g>
+  <circle cx="380" cy="380" r="68" fill="#087f8c" stroke="#091722" stroke-width="14"/>
+  <g stroke="#f1f7fb" stroke-width="18" stroke-linecap="round">
+    <line x1="350" y1="380" x2="410" y2="380"/>
+    <line x1="380" y1="350" x2="380" y2="410"/>
+  </g>
+</svg>

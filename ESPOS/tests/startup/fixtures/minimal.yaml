@@ -1,0 +1,2 @@
+espos: {name: startup-minimal, profile: minimal}
+wifi: {enabled: false}

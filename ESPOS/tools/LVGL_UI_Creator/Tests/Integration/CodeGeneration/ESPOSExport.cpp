@@ -38,6 +38,10 @@ void TestSendAndReplace(){
     const auto sent=ESPOSExport::Send(Document(),fixture.root,fixture.project);
     Require(sent.componentDirectory==fixture.project/"components/GeneratedUI","Export went to wrong component");
     Require(fs::is_regular_file(sent.componentDirectory/"ui.c")&&fs::is_regular_file(sent.componentDirectory/"_espos/GeneratedUIStartup.cpp"),"UI source/startup missing");
+    const auto startup=Get(sent.componentDirectory/"_espos/GeneratedUIStartup.cpp");
+    for(const auto* api:{"begin_boot_screen(","boot_screen_status(","update_boot_progress(","finish_boot_screen(",
+                        "begin_startup(","startup_status(","stop_application_startup(","stop_startup("})
+        Require(startup.find(api)!=std::string::npos,"Exported startup lacks the ESPOS boot/readiness API");
     const auto marker=json::parse(Get(sent.componentDirectory/"espos-ui.json"));
     Require(marker["entry"]=="ui_init"&&marker["editableProject"]=="project.json","Handoff metadata mismatch");
     Require(Get(sent.componentDirectory/"CMakeLists.txt").find("idf_component_register")!=std::string::npos,"Export is not an ESP-IDF component");
@@ -92,6 +96,7 @@ void TestModernAndLegacyStyles(){
     record["oid"]=2;record["par"]=-1;document["obj"].push_back(record);
     auto sent=ESPOSExport::Send(document,fixture.root,fixture.project);
     Require(Get(sent.componentDirectory/"ui.c").find("LV_GRAD_DIR_VER")==std::string::npos,"Resolved legacy defaults turned a modern flat widget into a gradient");
+    Require(json::parse(Get(sent.componentDirectory/"project.json"))==document,"Compiled style normalization changed the editable snapshot");
     // An explicit native direction remains authoritative, including real gradients.
     document["obj"][1]["base"]["nativeStyles"]={{{"selector",0},{"values",{{"bg_grad_dir",int(LV_GRAD_DIR_HOR)},{"bg_grad_color",0x123456}}}}};
     sent=ESPOSExport::Send(document,fixture.root,fixture.project);
@@ -101,6 +106,7 @@ void TestModernAndLegacyStyles(){
     document["obj"][1]["button"]["styles"]["rel"]["body"]={{"main_color",0xabcdef},{"gradColor",0x123456}};
     sent=ESPOSExport::Send(document,fixture.root,fixture.project);
     Require(Get(sent.componentDirectory/"ui.c").find("LV_GRAD_DIR_VER")!=std::string::npos,"Authored legacy gradient was lost");
+    Require(json::parse(Get(sent.componentDirectory/"project.json"))==document,"Legacy style export changed the editable snapshot");
 }
 void TestKeyboardPredictionIsPortable(){
     Fixture fixture;const auto original=Document(true);const auto sent=ESPOSExport::Send(original,fixture.root,fixture.project);
@@ -110,6 +116,66 @@ void TestKeyboardPredictionIsPortable(){
     Require(Get(sent.componentDirectory/"espos_ui_sdkconfig.defaults").find("# CONFIG_LV_USE_ARABIC_PERSIAN_CHARS is not set")!=std::string::npos,"Logical Unicode requirement was lost");
     const auto snapshot=json::parse(Get(sent.componentDirectory/"project.json"));
     Require(snapshot["obj"][1]["advancedKeyboard"]["trieId"]==original["obj"][1]["advancedKeyboard"]["trieId"],"Editable snapshot changed the authored prediction choice");
+    Require(Get(sent.componentDirectory/"espos_managed_keyboard.c").find("#define ESPOS_UI_MANAGED_KEYBOARD_COUNT 0")!=std::string::npos,
+            "An ordinary authored keyboard unexpectedly acquired managed keyboard geometry");
+    Require(cmake.find("ui_init=espos_generated_ui_init")!=std::string::npos&&
+            fs::is_regular_file(sent.componentDirectory/"espos_ui_viewport.h"),
+            "An ordinary authored keyboard did not receive the shared whole-screen fit");
+}
+void TestManagedKeyboardViewportExport(){
+    Fixture fixture;auto document=Document(true);
+    document["canvas"]["width"]=1024;document["canvas"]["height"]=600;
+    document["advancedKeyboard"]={{"enabled",true},{"language","en-US"},{"height",240}};
+    const auto original=document;
+    const auto sent=ESPOSExport::Send(document,fixture.root,fixture.project,"c");
+    Require(json::parse(Get(sent.componentDirectory/"project.json"))==original,
+            "Managed keyboard viewport export changed the authored canvas or keyboard options");
+    const auto shim=Get(sent.componentDirectory/"espos_managed_keyboard.c");
+    const auto viewport=Get(sent.componentDirectory/"espos_managed_keyboard_viewport.h");
+    Require(shim.find("LV_EVENT_RESOLUTION_CHANGED")!=std::string::npos&&
+            shim.find("lv_display_remove_event_cb_with_user_data")!=std::string::npos&&
+            shim.find("lvgl_runtime_fit_managed_keyboard_viewport")!=std::string::npos,
+            "Compiled keyboard export lacks bounded placement, live rotation or callback cleanup");
+    Require(viewport==Get(fs::path(UICREATOR_SOURCE_ROOT)/"Runtime/common/ManagedKeyboardViewport.h"),
+            "Compiled and Protobuf keyboard viewport policies differ");
+    Require(Get(sent.componentDirectory/"espos_ui_viewport.h")==Get(fs::path(UICREATOR_SOURCE_ROOT)/"Runtime/common/ScreenViewport.h"),
+            "Compiled and Protobuf whole-screen viewport policies differ");
+    const auto cmake=Get(sent.componentDirectory/"CMakeLists.txt");
+    Require(cmake.find("\"espos_managed_keyboard.c\"")!=std::string::npos&&
+            cmake.find("ui_init=espos_generated_ui_init ui_deinit=espos_generated_ui_deinit")!=std::string::npos,
+            "The ESP-OS component does not compile and connect its managed-keyboard shim");
+    Require(cmake.find("espos_apply_scaling_input_compat()")!=std::string::npos&&
+            Get(sent.componentDirectory/"_espos/ScalingInputCompat.py")==Get(fs::path(UICREATOR_SOURCE_ROOT)/"Runtime/compat/ScalingInputCompat.py")&&
+            Get(sent.componentDirectory/"_espos/ScalingInputCompat.cmake")==Get(fs::path(UICREATOR_SOURCE_ROOT)/"Runtime/compat/ScalingInputCompat.cmake"),
+            "Compiled C lost the audited build-only scaling input compatibility resources");
+    const auto marker=json::parse(Get(sent.componentDirectory/"espos-ui.json"));
+    Require(marker.dump().find("espos_managed_keyboard.c")!=std::string::npos&&
+            marker.dump().find("espos_managed_keyboard_viewport.h")!=std::string::npos,
+            "Managed keyboard output was omitted from export ownership metadata");
+    const auto runtime=ESPOSExport::Send(document,fixture.root,fixture.project,"protobuf");
+    Require(!fs::exists(runtime.componentDirectory/"espos_managed_keyboard.c")&&
+            Get(runtime.componentDirectory/"runtime/Runtime/common/ManagedKeyboardViewport.h")==viewport&&
+            Get(runtime.componentDirectory/"runtime/Runtime/common/ScreenViewport.h")==Get(fs::path(UICREATOR_SOURCE_ROOT)/"Runtime/common/ScreenViewport.h"),
+            "Switching export modes retained a C wrapper or changed the shared viewport helper");
+    Require(json::parse(Get(runtime.componentDirectory/"project.json"))==original,
+            "Protobuf handoff changed authored project data");
+    Require(Get(runtime.componentDirectory/"CMakeLists.txt").find("espos_apply_scaling_input_compat()")!=std::string::npos&&
+            Get(runtime.componentDirectory/"runtime/Runtime/compat/ScalingInputCompat.py")==Get(fs::path(UICREATOR_SOURCE_ROOT)/"Runtime/compat/ScalingInputCompat.py")&&
+            Get(runtime.componentDirectory/"runtime/Runtime/compat/ScalingInputCompat.cmake")==Get(fs::path(UICREATOR_SOURCE_ROOT)/"Runtime/compat/ScalingInputCompat.cmake"),
+            "Protobuf handoff lost the audited build-only scaling input compatibility resources");
+}
+void TestWholeScreenFitWithoutKeyboard(){
+    Fixture fixture;auto document=Document();document["canvas"]["width"]=1024;document["canvas"]["height"]=600;
+    const auto sent=ESPOSExport::Send(document,fixture.root,fixture.project,"c");
+    const auto source=Get(sent.componentDirectory/"espos_managed_keyboard.c");
+    Require(source.find("#define ESPOS_UI_MANAGED_KEYBOARD_COUNT 0")!=std::string::npos&&
+            source.find("lvgl_runtime_fit_screen_viewport")!=std::string::npos&&
+            source.find("{1024, 600}")!=std::string::npos,
+            "A keyboard-free application did not receive immutable whole-screen aspect fitting");
+    Require(Get(sent.componentDirectory/"CMakeLists.txt").find("REQUIRES lvgl AdvancedKeyboard")==std::string::npos,
+            "Whole-screen fitting added a keyboard library to an application without keyboards");
+    Require(json::parse(Get(sent.componentDirectory/"project.json"))==document,
+            "Whole-screen fitting rewrote the authored project");
 }
 void TestExternalImagesBecomePortable(){
     Fixture fixture;auto document=Document();
@@ -138,4 +204,4 @@ void TestForeignOrInvalidOutputIsPreserved(){
     Put(fixture.project/"project.json","{}\n");Require(!ESPOSExport::ValidateTarget(fixture.project).empty(),"An unrelated target was accepted");
 }
 }
-int main(){try{lv_init();auto* display=lv_display_create(800,480);TestSendAndReplace();TestKeyboardPredictionIsPortable();TestProtobufRuntimeHandoff();TestModernAndLegacyStyles();TestExternalImagesBecomePortable();TestForeignOrInvalidOutputIsPreserved();lv_display_delete(display);lv_deinit();std::cout<<"ESPOS C/Protobuf UI handoff, preserved source, startup, backups and embedded prediction tests passed\n";return 0;}catch(const std::exception& error){std::cerr<<error.what()<<'\n';return 1;}}
+int main(){try{lv_init();auto* display=lv_display_create(800,480);TestSendAndReplace();TestKeyboardPredictionIsPortable();TestManagedKeyboardViewportExport();TestWholeScreenFitWithoutKeyboard();TestProtobufRuntimeHandoff();TestModernAndLegacyStyles();TestExternalImagesBecomePortable();TestForeignOrInvalidOutputIsPreserved();lv_display_delete(display);lv_deinit();std::cout<<"ESPOS C/Protobuf UI handoff, preserved source, startup, backups and embedded prediction tests passed\n";return 0;}catch(const std::exception& error){std::cerr<<error.what()<<'\n';return 1;}}

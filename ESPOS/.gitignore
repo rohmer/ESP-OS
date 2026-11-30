@@ -89,3 +89,11 @@ Desktop.ini
 *.workspace
 *.suo       # Visual Studio Solution User Options
 *.sln.docstates
+
+# MQTT setup: project-local credentials and generated firmware configuration.
+.espos/secrets/
+espos_mqtt_config.h
+espos_services_config.h
+
+# Project-local MQTT credentials
+/.espos/secrets/

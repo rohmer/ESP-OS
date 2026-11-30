@@ -1,0 +1,2 @@
+espos: {name: startup-wifi, profile: minimal}
+wifi: {enabled: true}

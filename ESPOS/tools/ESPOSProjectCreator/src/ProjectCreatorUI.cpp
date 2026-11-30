@@ -3,9 +3,14 @@
 #include "SerialMonitorReconnect.h"
 #include "QemuRunner.h"
 #include "UiDesigner.h"
+#include "LvglConfiguration.h"
+#include "NetworkServicesConfiguration.h"
+#include "MqttConfiguration.h"
+#include "ServiceConfiguration.h"
 
 #include <algorithm>
 #include <iomanip>
+#include <iterator>
 #include <sstream>
 #include <stdexcept>
 #include <fstream>
@@ -13,6 +18,7 @@
 #include <charconv>
 #include <string_view>
 #include <utility>
+#include <cctype>
 
 namespace espos::creator {
 namespace {
@@ -46,10 +52,10 @@ lv_obj_t* box(lv_obj_t* parent, lv_flex_flow_t flow, int padding = 0) {
     return object;
 }
 lv_obj_t* card(lv_obj_t* parent) {
-    auto object = box(parent, LV_FLEX_FLOW_COLUMN, 22);
+    auto object = box(parent, LV_FLEX_FLOW_COLUMN, 18);
     lv_obj_set_style_bg_color(object, lv_color_hex(0xffffff), 0);
     lv_obj_set_style_bg_opa(object, LV_OPA_COVER, 0);
-    lv_obj_set_style_radius(object, 14, 0);
+    lv_obj_set_style_radius(object, 10, 0);
     lv_obj_set_style_border_width(object, 1, 0);
     lv_obj_set_style_border_color(object, lv_color_hex(0xdce5ee), 0);
     lv_obj_add_flag(object, LV_OBJ_FLAG_SCROLLABLE);
@@ -59,14 +65,34 @@ lv_obj_t* card(lv_obj_t* parent) {
 lv_obj_t* button(lv_obj_t* parent, const char* caption, lv_event_cb_t callback, void* data) {
     auto object = lv_button_create(parent);
     lv_obj_set_size(object, LV_SIZE_CONTENT, 42);
-    lv_obj_set_style_radius(object, 8, 0);
-    lv_obj_set_style_bg_color(object, lv_color_hex(accent), 0);
+    lv_obj_set_style_radius(object, 6, 0);
+    lv_obj_set_style_bg_color(object, lv_color_hex(0xf7f9fc), 0);
+    lv_obj_set_style_bg_color(object, lv_color_hex(0xeaf2f5), LV_STATE_HOVERED);
+    lv_obj_set_style_bg_color(object, lv_color_hex(0xdcecef), LV_STATE_PRESSED);
+    lv_obj_set_style_border_width(object, 1, 0);
+    lv_obj_set_style_border_color(object, lv_color_hex(0xdce5ee), 0);
+    lv_obj_set_style_border_color(object, lv_color_hex(accent), LV_STATE_FOCUS_KEY);
+    lv_obj_set_style_opa(object, LV_OPA_50, LV_STATE_DISABLED);
     lv_obj_set_style_shadow_width(object, 0, 0);
     lv_obj_add_event_cb(object, callback, LV_EVENT_CLICKED, data);
-    auto label = text(object, caption);
-    color(label, 0xffffff);
+    auto label = text(object, caption, &lv_font_montserrat_14);
     lv_obj_center(label);
     return object;
+}
+void primary(lv_obj_t* object) {
+    lv_obj_set_style_bg_color(object, lv_color_hex(accent), 0);
+    lv_obj_set_style_bg_color(object, lv_color_hex(0x076b76), LV_STATE_HOVERED);
+    lv_obj_set_style_bg_color(object, lv_color_hex(0x055661), LV_STATE_PRESSED);
+    lv_obj_set_style_border_color(object, lv_color_hex(accent), 0);
+    color(lv_obj_get_child(object, 0), 0xffffff);
+}
+void separator(lv_obj_t* parent) {
+    auto* line = lv_obj_create(parent);
+    lv_obj_remove_style_all(line);
+    lv_obj_set_size(line, LV_PCT(100), 1);
+    lv_obj_set_style_bg_color(line, lv_color_hex(0xe8eef4), 0);
+    lv_obj_set_style_bg_opa(line, LV_OPA_COVER, 0);
+    lv_obj_set_scrollable(line, false);
 }
 std::string compact_bytes(uintmax_t bytes) {
     std::ostringstream out;
@@ -99,6 +125,7 @@ ProjectCreatorUI::~ProjectCreatorUI() {
     monitor_stop_ = true;
     if (worker_.joinable()) worker_.join();
     if (monitor_thread_.joinable()) monitor_thread_.join();
+    clear_boot_logo_preview();
     close_folder_picker();
     if (input_group_) {
         auto input = lv_indev_get_next(nullptr);
@@ -112,6 +139,9 @@ ProjectCreatorUI::~ProjectCreatorUI() {
 }
 
 void ProjectCreatorUI::build() {
+    auto display = lv_display_get_default();
+    lv_display_set_theme(display, lv_theme_default_init(display, lv_color_hex(accent),
+        lv_color_hex(ink), false, &lv_font_montserrat_14));
     auto screen = lv_screen_active();
     lv_obj_set_style_bg_color(screen, lv_color_hex(0xf1f5f9), 0);
     lv_obj_set_style_text_font(screen, &lv_font_montserrat_16, 0);
@@ -125,28 +155,43 @@ void ProjectCreatorUI::build() {
         if (lv_indev_get_type(input) == LV_INDEV_TYPE_KEYPAD || lv_indev_get_type(input) == LV_INDEV_TYPE_ENCODER)
             lv_indev_set_group(input, input_group_);
 
-    auto main = box(screen, LV_FLEX_FLOW_COLUMN, 26);
+    auto main = box(screen, LV_FLEX_FLOW_COLUMN, 24);
     lv_obj_set_size(main, 0, LV_PCT(100));
     lv_obj_set_flex_grow(main, 1);
-    lv_obj_set_style_pad_row(main, 18, 0);
-    text(main, "Create or update an ESPOS project", &lv_font_montserrat_28);
-    auto intro = text(main, "Choose your board and features, then generate or update the project.");
+    lv_obj_set_style_pad_row(main, 16, 0);
+    auto header = box(main, LV_FLEX_FLOW_ROW);
+    lv_obj_set_flex_align(header, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_START);
+    auto heading = box(header, LV_FLEX_FLOW_COLUMN);
+    lv_obj_set_width(heading, 0);
+    lv_obj_set_flex_grow(heading, 1);
+    lv_obj_set_style_pad_row(heading, 6, 0);
+    text(heading, "ESP-OS Project Creator", &lv_font_montserrat_28);
+    auto intro = text(heading, "Configure your firmware. Build, deploy and inspect your application.", &lv_font_montserrat_14);
     color(intro, muted);
     lv_obj_set_width(intro, LV_PCT(100));
+    auto sdk = text(header, "ESP-IDF 6.1", &lv_font_montserrat_14);
+    color(sdk, muted);
+    auto tools_button = button(header, "Build tools", tools_clicked, this);
+    controls_.push_back(tools_button);
 
     auto body = box(main, LV_FLEX_FLOW_ROW);
+    lv_obj_set_style_pad_column(body, 16, 0);
     lv_obj_set_height(body, 0);
     lv_obj_set_flex_grow(body, 1);
     auto form = card(body);
-    lv_obj_set_size(form, 0, LV_PCT(100));
-    lv_obj_set_flex_grow(form, 6);
+    lv_obj_set_size(form, LV_PCT(29), LV_PCT(100));
+    lv_obj_set_style_min_width(form, 280, 0);
+    lv_obj_set_style_max_width(form, 360, 0);
     lv_obj_set_style_pad_row(form, 8, 0);
-    text(form, "Project files", &lv_font_montserrat_20);
+    lv_obj_set_style_text_font(form, &lv_font_montserrat_14, 0);
+    text(form, "Project setup", &lv_font_montserrat_20);
     const auto field = [&](const char* label, const std::string& value, const char* placeholder) {
-        text(form, label, &lv_font_montserrat_14);
+        auto caption = text(form, label, &lv_font_montserrat_14);
+        color(caption, muted);
         auto input = lv_textarea_create(form);
         lv_obj_set_size(input, LV_PCT(100), 42);
         lv_textarea_set_one_line(input, true);
+        lv_obj_set_scrollbar_mode(input, LV_SCROLLBAR_MODE_OFF);
         lv_textarea_set_placeholder_text(input, placeholder);
         lv_textarea_set_text(input, value.c_str());
         lv_obj_set_style_pad_all(input, 10, 0);
@@ -161,14 +206,14 @@ void ProjectCreatorUI::build() {
     name_ = field("Project name", initial_.project_name, "my_espos");
     lv_textarea_set_max_length(name_, 63);
     lv_textarea_set_accepted_chars(name_, "abcdefghijklmnopqrstuvwxyz0123456789_-");
-    source_ = field("ESPOS source directory", initial_.source_root.u8string(), "Select the ESPOS firmware source");
+    source_ = field("Source directory", initial_.source_root.u8string(), "Select the ESPOS firmware source");
     auto source_row = box(form, LV_FLEX_FLOW_ROW);
     lv_obj_set_parent(source_, source_row);
     lv_obj_set_width(source_, 0);
     lv_obj_set_flex_grow(source_, 1);
     auto source_button = button(source_row, "Browse", browse_source, this);
     controls_.push_back(source_button);
-    output_ = field("Project parent directory", initial_.output_parent.u8string(), "Select a parent directory");
+    output_ = field("Output directory", initial_.output_parent.u8string(), "Select a parent directory");
     auto output_row = box(form, LV_FLEX_FLOW_ROW);
     lv_obj_set_parent(output_, output_row);
     lv_obj_set_width(output_, 0);
@@ -176,15 +221,14 @@ void ProjectCreatorUI::build() {
     auto output_button = button(output_row, "Browse", browse_output, this);
     controls_.push_back(output_button);
 
-    auto features_row = box(form, LV_FLEX_FLOW_ROW);
-    lv_obj_set_flex_align(features_row, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_START);
-    auto features_title = text(features_row, "Hardware and features", &lv_font_montserrat_20);
-    lv_obj_set_width(features_title, 0);
-    lv_obj_set_flex_grow(features_title, 1);
-    libraries_button_ = button(features_row, "Choose libraries...", libraries_clicked, this);
-    lv_obj_set_height(libraries_button_, 36);
-    lv_group_add_obj(input_group_, libraries_button_);
-    controls_.push_back(libraries_button_);
+    separator(form);
+    auto feature_header = box(form,LV_FLEX_FLOW_ROW);
+    lv_obj_set_flex_align(feature_header,LV_FLEX_ALIGN_START,LV_FLEX_ALIGN_CENTER,LV_FLEX_ALIGN_START);
+    auto feature_caption = text(feature_header,"Target and features",&lv_font_montserrat_16);
+    lv_obj_set_width(feature_caption,0); lv_obj_set_flex_grow(feature_caption,1);
+    services_open_ = button(feature_header,"Services",services_open_clicked,this);
+    lv_obj_set_size(services_open_,88,28); lv_obj_set_style_pad_all(services_open_,4,0);
+    controls_.push_back(services_open_); lv_group_add_obj(input_group_,services_open_);
     text(form, "Target processor", &lv_font_montserrat_14);
     board_ = lv_dropdown_create(form);
     std::string target_choices;
@@ -199,7 +243,7 @@ void ProjectCreatorUI::build() {
     lv_dropdown_set_selected(board_, initial_target);
     text(form, "Firmware profile", &lv_font_montserrat_14);
     profile_ = lv_dropdown_create(form);
-    lv_dropdown_set_options(profile_, "Minimal - ESP-OS application\nFull - services and optional keyboard");
+    lv_dropdown_set_options(profile_, "Minimal application\nFull services");
     lv_dropdown_set_selected(profile_, initial_.profile == Profile::Minimal ? 0 : 1);
     for (auto dropdown : {board_, profile_}) {
         lv_obj_set_width(dropdown, LV_PCT(100));
@@ -208,18 +252,36 @@ void ProjectCreatorUI::build() {
         controls_.push_back(dropdown);
     }
     wifi_ = lv_checkbox_create(form);
-    lv_checkbox_set_text(wifi_, "Include Wi-Fi and network setup");
-    lvgl_ = lv_checkbox_create(form);
-    lv_checkbox_set_text(lvgl_, "Include LVGL and keyboard components");
-    platformio_ = lv_checkbox_create(form);
-    lv_checkbox_set_text(platformio_, "Create PlatformIO project");
+    lv_checkbox_set_text(wifi_, "Wi-Fi and network setup");
+    auto lvgl_row = box(form, LV_FLEX_FLOW_ROW);
+    lv_obj_set_flex_align(lvgl_row, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_START);
+    lvgl_ = lv_checkbox_create(lvgl_row);
+    lv_checkbox_set_text(lvgl_, "LVGL display");
+    lv_obj_set_width(lvgl_, 0);
+    lv_obj_set_flex_grow(lvgl_, 1);
+    lvgl_open_ = button(lvgl_row, "Setup", lvgl_open_clicked, this);
+    lv_obj_set_height(lvgl_open_, 34);
+    controls_.push_back(lvgl_open_);
     if (initial_.wifi) lv_obj_add_state(wifi_, LV_STATE_CHECKED);
     if (initial_.lvgl) lv_obj_add_state(lvgl_, LV_STATE_CHECKED);
-    if (initial_.platformio) lv_obj_add_state(platformio_, LV_STATE_CHECKED);
-    for (auto checkbox : {wifi_, lvgl_, platformio_}) {
+    for (auto checkbox : {wifi_, lvgl_}) {
         lv_obj_add_event_cb(checkbox, changed, LV_EVENT_VALUE_CHANGED, this);
         lv_group_add_obj(input_group_, checkbox);
         controls_.push_back(checkbox);
+    }
+    auto feature_actions = box(form, LV_FLEX_FLOW_ROW_WRAP);
+    lv_obj_set_style_pad_column(feature_actions, 6, 0);
+    libraries_button_ = button(feature_actions, "Libraries", libraries_clicked, this);
+    controls_.push_back(libraries_button_);
+    boot_open_ = button(feature_actions, "Boot screen", boot_open_clicked, this);
+    controls_.push_back(boot_open_);
+    sntp_open_ = button(feature_actions, "Time sync", sntp_open_clicked, this);
+    controls_.push_back(sntp_open_);
+    for (auto* action : {libraries_button_, boot_open_, sntp_open_}) {
+        lv_obj_set_width(action, 0);
+        lv_obj_set_flex_grow(action, 1);
+        lv_obj_set_style_pad_hor(action, 4, 0);
+        lv_group_add_obj(input_group_, action);
     }
     hint_ = text(form, "", &lv_font_montserrat_14);
     color(hint_, muted);
@@ -228,65 +290,90 @@ void ProjectCreatorUI::build() {
 
     auto review = card(body);
     lv_obj_set_size(review, 0, LV_PCT(100));
-    lv_obj_set_flex_grow(review, 5);
+    lv_obj_set_flex_grow(review, 1);
+    lv_obj_set_style_pad_all(review, 16, 0);
+    lv_obj_set_style_pad_row(review, 12, 0);
     lv_obj_set_scrollable(review, false);
-    text(review, "Build, upload and monitor", &lv_font_montserrat_20);
-    text(review, "Serial port", &lv_font_montserrat_14);
+    auto workspace_header = box(review, LV_FLEX_FLOW_ROW);
+    lv_obj_set_flex_align(workspace_header, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_START);
+    text(workspace_header, "Workspace", &lv_font_montserrat_20);
+    auto workspace_help = text(workspace_header, "Settings, tools and live output", &lv_font_montserrat_14);
+    color(workspace_help, muted);
     auto port_row = box(review, LV_FLEX_FLOW_ROW);
+    lv_obj_set_style_pad_column(port_row, 8, 0);
     port_dropdown_ = lv_dropdown_create(port_row);
     lv_dropdown_set_options(port_dropdown_, "Select a serial port");
     lv_obj_set_size(port_dropdown_, 0, 42);
     lv_obj_set_flex_grow(port_dropdown_, 1);
     lv_obj_add_event_cb(port_dropdown_, port_changed, LV_EVENT_VALUE_CHANGED, this);
     controls_.push_back(port_dropdown_);
-    port_refresh_button_ = button(port_row, "Refresh", ports_refresh_clicked, this);
+    port_refresh_button_ = button(port_row, LV_SYMBOL_REFRESH, ports_refresh_clicked, this);
+    lv_obj_set_width(port_refresh_button_, 40);
     controls_.push_back(port_refresh_button_);
-    auto actions = box(review, LV_FLEX_FLOW_ROW);
-    build_button_ = button(actions, "Build", build_clicked, this);
-    upload_button_ = button(actions, "Upload", upload_clicked, this);
-    cancel_button_ = button(actions, "Cancel", cancel_clicked, this);
-    auto tools_button = button(actions, "Tools...", tools_clicked, this);
-    controls_.push_back(tools_button);
-    for (auto action : {build_button_, upload_button_, cancel_button_, tools_button}) {
-        lv_obj_set_width(action, 0);
-        lv_obj_set_flex_grow(action, 1);
-        lv_obj_set_style_pad_left(action, 4, 0);
-        lv_obj_set_style_pad_right(action, 4, 0);
+    build_button_ = button(port_row, "Build", build_clicked, this);
+    upload_button_ = button(port_row, "Upload", upload_clicked, this);
+    qemu_button_ = button(port_row, "Run in QEMU", qemu_clicked, this);
+    cancel_button_ = button(port_row, "Cancel", cancel_clicked, this);
+    for (auto action : {build_button_, upload_button_, cancel_button_, qemu_button_}) {
+        lv_obj_set_style_pad_hor(action, 12, 0);
     }
-    qemu_button_ = button(review, "Upload to QEMU", qemu_clicked, this);
-    lv_obj_set_width(qemu_button_, LV_PCT(100));
+    color(lv_obj_get_child(cancel_button_, 0), 0xa84444);
     qemu_hint_ = text(review, "", &lv_font_montserrat_14);
     lv_obj_set_width(qemu_hint_, LV_PCT(100));
     color(qemu_hint_, muted);
+    lv_obj_set_style_text_font(qemu_hint_, &lv_font_montserrat_14, 0);
     tabs_ = lv_tabview_create(review);
     lv_obj_set_size(tabs_, LV_PCT(100), 0);
     lv_obj_set_flex_grow(tabs_, 1);
-    lv_tabview_set_tab_bar_size(tabs_, 40);
+    lv_tabview_set_tab_bar_size(tabs_, 44);
     lv_obj_set_style_text_font(lv_tabview_get_tab_bar(tabs_), &lv_font_montserrat_14, 0);
-    auto configuration = lv_tabview_add_tab(tabs_, "Config");
+    auto configuration = lv_tabview_add_tab(tabs_, "Overview");
     lv_obj_set_flex_flow(configuration, LV_FLEX_FLOW_COLUMN);
-    lv_obj_set_style_pad_all(configuration, 6, 0);
-    lv_obj_set_style_pad_row(configuration, 10, 0);
-    auto preview_box = box(configuration, LV_FLEX_FLOW_COLUMN, 16);
-    lv_obj_set_style_bg_color(preview_box, lv_color_hex(0xf1f6fa), 0);
-    lv_obj_set_style_bg_opa(preview_box, LV_OPA_COVER, 0);
-    lv_obj_set_style_radius(preview_box, 8, 0);
-    preview_ = text(preview_box, "", &lv_font_montserrat_14);
-    lv_obj_set_width(preview_, LV_PCT(100));
-    lv_obj_set_style_text_line_space(preview_, 5, 0);
-    build_files_ = text(configuration, "", &lv_font_montserrat_14);
-    lv_obj_set_width(build_files_, LV_PCT(100));
-    color(build_files_, muted);
+    lv_obj_set_style_pad_all(configuration, 16, 0);
+    lv_obj_set_style_pad_row(configuration, 12, 0);
+    text(configuration, "Project overview", &lv_font_montserrat_20);
+    auto overview_help = text(configuration, "Review your setup, generate the project, then build and deploy from the toolbar.", &lv_font_montserrat_14);
+    lv_obj_set_width(overview_help, LV_PCT(100));
+    color(overview_help, muted);
+    auto overview = box(configuration, LV_FLEX_FLOW_ROW);
+    for (auto** value : {&overview_target_, &overview_features_}) {
+        auto item = card(overview);
+        lv_obj_set_width(item, 0); lv_obj_set_flex_grow(item, 1);
+        lv_obj_set_style_pad_all(item, 14, 0);
+        lv_obj_set_style_bg_color(item, lv_color_hex(0xf7f9fc), 0);
+        lv_obj_set_scrollable(item, false);
+        auto caption = text(item, value == &overview_target_ ? "TARGET" : "INCLUDED FEATURES", &lv_font_montserrat_14);
+        color(caption, muted);
+        *value = text(item, "", &lv_font_montserrat_16);
+        lv_obj_set_width(*value, LV_PCT(100));
+        lv_obj_set_style_text_line_space(*value, 5, 0);
+    }
     text(configuration, "Project destination", &lv_font_montserrat_14);
     destination_ = text(configuration, "", &lv_font_montserrat_14);
     lv_obj_set_width(destination_, LV_PCT(100));
     color(destination_, muted);
-    text(configuration, "Build commands", &lv_font_montserrat_20);
-    commands_ = text(configuration, "Open an ESP-IDF 6.1 terminal in the generated folder.\n\ncmake --preset espos\ncmake --build --preset espos", &lv_font_montserrat_14);
+    build_files_ = text(configuration, "", &lv_font_montserrat_14);
+    lv_obj_set_width(build_files_, LV_PCT(100));
+    color(build_files_, muted);
+    separator(configuration);
+    text(configuration, "Build workflow", &lv_font_montserrat_16);
+    commands_ = text(configuration, "", &lv_font_montserrat_14);
     lv_obj_set_width(commands_, LV_PCT(100));
     lv_obj_set_style_text_line_space(commands_, 5, 0);
     color(commands_, muted);
-    auto output_tab = lv_tabview_add_tab(tabs_, "Output");
+    separator(configuration);
+    text(configuration, "Generated configuration", &lv_font_montserrat_16);
+    auto preview_box = box(configuration, LV_FLEX_FLOW_COLUMN, 14);
+    lv_obj_set_style_bg_color(preview_box, lv_color_hex(0xf1f6fa), 0);
+    lv_obj_set_style_bg_opa(preview_box, LV_OPA_COVER, 0);
+    lv_obj_set_style_radius(preview_box, 6, 0);
+    lv_obj_set_height(preview_box, 260);
+    lv_obj_set_scrollable(preview_box, true);
+    lv_obj_set_scroll_dir(preview_box, LV_DIR_VER);
+    preview_ = text(preview_box, "", &lv_font_montserrat_14);
+    lv_obj_set_width(preview_, LV_PCT(100));
+    lv_obj_set_style_text_line_space(preview_, 5, 0);
+    auto output_tab = lv_tabview_add_tab(tabs_, "Build log");
     lv_obj_set_flex_flow(output_tab, LV_FLEX_FLOW_COLUMN);
     lv_obj_set_style_pad_all(output_tab, 4, 0);
     log_panel_ = box(output_tab, LV_FLEX_FLOW_COLUMN, 10);
@@ -355,20 +442,20 @@ void ProjectCreatorUI::build() {
     lv_obj_set_flex_flow(designer_tab, LV_FLEX_FLOW_COLUMN);
     lv_obj_set_style_pad_all(designer_tab, 8, 0);
     lv_obj_set_style_pad_row(designer_tab, 8, 0);
+    text(designer_tab, "UI Designer", &lv_font_montserrat_20);
     auto designer_help = text(designer_tab,
         "Create your screens, then choose File > Send UI to ESP-OS in the designer.", &lv_font_montserrat_14);
     lv_obj_set_width(designer_help, LV_PCT(100));
     text(designer_tab, "Include the UI as", &lv_font_montserrat_14);
     designer_format_ = lv_dropdown_create(designer_tab);
     lv_dropdown_set_options(designer_format_, "Compiled C\nProtobuf with runtime libraries");
-    lv_obj_set_width(designer_format_, LV_PCT(100));
+    lv_obj_set_width(designer_format_, LV_PCT(65));
     lv_dropdown_set_selected(designer_format_, preferred_ui_format_ == "protobuf" ? 1 : 0);
     lv_obj_add_event_cb(designer_format_, designer_format_changed, LV_EVENT_VALUE_CHANGED, this);
     controls_.push_back(designer_format_);
-    designer_button_ = button(designer_tab, "Open UI Designer", designer_clicked, this);
-    lv_obj_set_width(designer_button_, LV_PCT(100));
-    designer_apply_ = button(designer_tab, "Apply UI settings and regenerate", designer_apply_clicked, this);
-    lv_obj_set_width(designer_apply_, LV_PCT(100));
+    auto designer_actions = box(designer_tab, LV_FLEX_FLOW_ROW_WRAP);
+    designer_button_ = button(designer_actions, "Open UI Designer", designer_clicked, this);
+    designer_apply_ = button(designer_actions, "Apply UI and regenerate", designer_apply_clicked, this);
     designer_status_ = text(designer_tab, "Generate a project, then open its UI Designer.", &lv_font_montserrat_14);
     lv_obj_set_width(designer_status_, LV_PCT(100));
     color(designer_status_, muted);
@@ -382,6 +469,7 @@ void ProjectCreatorUI::build() {
         auto checkbox = lv_checkbox_create(parent);
         lv_checkbox_set_text(checkbox, caption);
         lv_obj_set_width(checkbox, LV_PCT(48));
+        lv_obj_set_style_text_font(checkbox, &lv_font_montserrat_14, 0);
         if (selected) lv_obj_add_state(checkbox, LV_STATE_CHECKED);
         lv_obj_add_event_cb(checkbox, changed, LV_EVENT_VALUE_CHANGED, this);
         lv_group_add_obj(input_group_, checkbox);
@@ -389,27 +477,29 @@ void ProjectCreatorUI::build() {
         return checkbox;
     };
     auto application_libraries = box(libraries_tab, LV_FLEX_FLOW_ROW_WRAP);
-    lv_obj_set_style_pad_row(application_libraries, 6, 0);
+    lv_obj_set_style_pad_row(application_libraries, 14, 0);
     task_scheduler_ = library(application_libraries, "Task Scheduler", initial_.task_scheduler);
-    grasp_ = library(application_libraries, "grasp", initial_.grasp);
+    grasp_ = library(application_libraries, "Grasp", initial_.grasp);
     vault_ = library(application_libraries, "Vault", initial_.vault);
     amqp_ = library(application_libraries, "AMQP", initial_.amqp);
     coap_ = library(application_libraries, "CoAP", initial_.coap);
     dds_ = library(application_libraries, "DDS-XRCE", initial_.dds);
     lwm2m_ = library(application_libraries, "LwM2M", initial_.lwm2m);
     websocket_ = library(application_libraries, "WebSocket", initial_.websocket);
+    esphome_api_ = library(application_libraries, "ESPHome API (Home Assistant)", initial_.esphome_api);
+    ddns_ = library(application_libraries, "DDNS", initial_.ddns);
+    upnp_ = library(application_libraries, "UPnP", initial_.upnp);
     fat_filesystem_ = library(application_libraries, "FAT filesystem", initial_.fat_filesystem);
-    text(libraries_tab, "FreeRTOS libraries", &lv_font_montserrat_16);
-    auto core_libraries = box(libraries_tab, LV_FLEX_FLOW_ROW_WRAP);
-    lv_obj_set_style_pad_row(core_libraries, 6, 0);
-    core_mqtt_ = library(core_libraries, "coreMQTT", initial_.core_mqtt);
-    core_mqtt_agent_ = library(core_libraries, "coreMQTT Agent", initial_.core_mqtt_agent);
-    core_sntp_ = library(core_libraries, "coreSNTP", initial_.core_sntp);
-    core_json_ = library(core_libraries, "coreJSON", initial_.core_json);
-    core_pkcs11_ = library(core_libraries, "corePKCS11", initial_.core_pkcs11);
+    sntp_ = library(application_libraries, "SNTP (system time)", initial_.sntp);
+    mqtt_ = library(application_libraries, "MQTT", initial_.mqtt || initial_.core_mqtt);
+    mqtt_agent_ = library(application_libraries, "MQTTAgent", initial_.mqtt_agent || initial_.core_mqtt_agent);
+    for (std::size_t i = 0; i < detail::service_libraries.size(); ++i)
+        service_libraries_[i] = library(application_libraries, detail::service_libraries[i].label, initial_.*detail::service_libraries[i].member);
     auto libraries_help = text(libraries_tab,
-        "Vault, AMQP, CoAP, DDS-XRCE, LwM2M, WebSocket and LVGL include grasp. The full profile includes Task Scheduler. "
-        "MQTT Agent includes coreMQTT. Wi-Fi is selected separately. The cron service starts at boot.",
+        "Required dependencies are included automatically. Device services include Grasp; OTA adds time sync. "
+        "Persistent outbox includes MQTTAgent and FAT APIs; configure the connection and storage separately before automatic draining. "
+        "Set device startup in Services, network connections in Network, and time sync in Time. "
+        "The full profile includes Task Scheduler. The cron service starts at boot.",
         &lv_font_montserrat_14);
     lv_obj_set_width(libraries_help, LV_PCT(100));
     color(libraries_help, muted);
@@ -418,6 +508,7 @@ void ProjectCreatorUI::build() {
     lv_obj_set_flex_flow(trace_tab, LV_FLEX_FLOW_COLUMN);
     lv_obj_set_style_pad_all(trace_tab, 8, 0);
     lv_obj_set_style_pad_row(trace_tab, 8, 0);
+    text(trace_tab, "Application tracing", &lv_font_montserrat_20);
     trace_enabled_ = lv_checkbox_create(trace_tab);
     lv_checkbox_set_text(trace_enabled_, "Include application trace recorder");
     trace_stream_ = lv_checkbox_create(trace_tab);
@@ -461,6 +552,8 @@ void ProjectCreatorUI::build() {
     text(trace_port_column, "QEMU trace port", &lv_font_montserrat_14);
     trace_port_ = lv_textarea_create(trace_port_column);
     lv_textarea_set_one_line(trace_port_, true);
+    lv_obj_set_scrollbar_mode(trace_port_, LV_SCROLLBAR_MODE_OFF);
+    lv_obj_set_style_pad_all(trace_port_, 8, 0);
     lv_textarea_set_accepted_chars(trace_port_, "0123456789");
     lv_textarea_set_max_length(trace_port_, 5);
     lv_textarea_set_text(trace_port_, std::to_string(preferred_qemu_trace_port_).c_str());
@@ -469,7 +562,6 @@ void ProjectCreatorUI::build() {
     lv_group_add_obj(input_group_, trace_port_);
     controls_.push_back(trace_port_);
     trace_open_ = button(trace_tab, "Open ESPOS Trace", trace_open_clicked, this);
-    lv_obj_set_width(trace_open_, LV_PCT(100));
     trace_status_ = text(trace_tab,
         "Regenerate after changing capture settings. QEMU streams live when the recorder is enabled. Hardware capture uses the selected console baud rate.",
         &lv_font_montserrat_14);
@@ -477,32 +569,81 @@ void ProjectCreatorUI::build() {
     color(trace_status_, muted);
 
     build_fat_storage();
+    build_boot_screen();
+    build_sntp();
+    build_lvgl();
+    build_network_services();
+    build_services();
+
+    // Keep page indices stable for workflow navigation; let the bar scroll on
+    // smaller windows instead of compressing labels into each other.
+    auto tab_bar = lv_tabview_get_tab_bar(tabs_);
+    lv_obj_set_scrollable(tab_bar, true);
+    lv_obj_set_scroll_dir(tab_bar, LV_DIR_HOR);
+    lv_obj_set_style_bg_color(tab_bar, lv_color_hex(0xf7f9fc), 0);
+    lv_obj_set_style_bg_opa(tab_bar, LV_OPA_COVER, 0);
+    lv_obj_set_style_pad_all(tab_bar, 0, 0);
+    lv_obj_set_style_pad_column(tab_bar, 2, 0);
+    lv_obj_set_style_radius(tab_bar, 6, 0);
+    lv_obj_set_style_border_width(tabs_, 0, 0);
+    auto pages = lv_tabview_get_content(tabs_);
+    lv_obj_set_style_bg_color(pages, lv_color_hex(0xffffff), 0);
+    for (std::uint32_t i = 0; i < lv_tabview_get_tab_count(tabs_); ++i) {
+        auto tab_button = lv_obj_get_child(tab_bar, i);
+        lv_obj_set_width(tab_button, 0);
+        lv_obj_set_style_min_width(tab_button, 72, 0);
+        lv_obj_set_style_radius(tab_button, 4, 0);
+        lv_obj_set_style_pad_hor(tab_button, 4, 0);
+        lv_obj_set_style_shadow_width(tab_button, 0, 0);
+        lv_obj_set_style_bg_opa(tab_button, LV_OPA_TRANSP, 0);
+        lv_obj_set_style_bg_color(tab_button, lv_color_hex(0xe9f3f4), LV_STATE_CHECKED);
+        lv_obj_set_style_bg_opa(tab_button, LV_OPA_COVER, LV_STATE_CHECKED);
+        lv_obj_set_style_border_width(tab_button, 0, 0);
+        lv_obj_set_style_border_width(tab_button, 3, LV_STATE_CHECKED);
+        lv_obj_set_style_border_side(tab_button, LV_BORDER_SIDE_BOTTOM, LV_STATE_CHECKED);
+        lv_obj_set_style_border_color(tab_button, lv_color_hex(accent), LV_STATE_CHECKED);
+        lv_obj_set_style_text_color(tab_button, lv_color_hex(muted), 0);
+        lv_obj_set_style_text_color(tab_button, lv_color_hex(accent), LV_STATE_CHECKED);
+        auto page = lv_obj_get_child(pages, i);
+        lv_obj_set_style_bg_color(page, lv_color_hex(0xffffff), 0);
+        lv_obj_set_style_bg_opa(page, LV_OPA_COVER, 0);
+        lv_obj_set_style_text_font(page, &lv_font_montserrat_14, 0);
+        lv_obj_set_style_pad_all(page, 16, 0);
+        lv_obj_set_style_pad_row(page, i == 7 ? 8 : 12, 0);
+        lv_obj_set_style_border_width(page, 0, 0);
+        lv_obj_set_style_width(page, 3, LV_PART_SCROLLBAR);
+        lv_obj_set_style_bg_color(page, lv_color_hex(0xcbd5e1), LV_PART_SCROLLBAR);
+    }
 
     auto footer = card(main);
     lv_obj_remove_flag(footer, LV_OBJ_FLAG_SCROLLABLE);
-    lv_obj_set_style_pad_all(footer, 18, 0);
+    lv_obj_set_style_pad_all(footer, 14, 0);
+    lv_obj_set_style_pad_row(footer, 10, 0);
     auto status_row = box(footer, LV_FLEX_FLOW_ROW);
     lv_obj_set_flex_align(status_row, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_START);
     auto status_column = box(status_row, LV_FLEX_FLOW_COLUMN);
     lv_obj_set_width(status_column, 0);
     lv_obj_set_flex_grow(status_column, 1);
-    status_ = text(status_column, "Ready to generate", &lv_font_montserrat_20);
+    lv_obj_set_style_pad_row(status_column, 5, 0);
+    status_ = text(status_column, "Ready to generate", &lv_font_montserrat_16);
     lv_obj_set_width(status_, LV_PCT(100));
     detail_ = text(status_column, "A new folder will contain the selected firmware source.", &lv_font_montserrat_14);
     lv_obj_set_width(detail_, LV_PCT(100));
     color(detail_, muted);
     generate_ = button(status_row, "Generate project", generate_clicked, this);
+    primary(generate_);
     lv_obj_set_width(generate_, 190);
     lv_group_add_obj(input_group_, generate_);
     generate_label_ = lv_obj_get_child(generate_, 0);
     bar_ = lv_bar_create(footer);
-    lv_obj_set_size(bar_, LV_PCT(100), 6);
+    lv_obj_set_size(bar_, LV_PCT(100), 4);
     lv_obj_set_style_bg_color(bar_, lv_color_hex(0xe2ebf2), 0);
     lv_obj_set_style_bg_color(bar_, lv_color_hex(accent), LV_PART_INDICATOR);
+    lv_group_focus_obj(name_);
 }
 
 void ProjectCreatorUI::build_fat_storage() {
-    auto tab = lv_tabview_add_tab(tabs_, "FAT FS");
+    auto tab = lv_tabview_add_tab(tabs_, "Storage");
     lv_obj_set_flex_flow(tab, LV_FLEX_FLOW_COLUMN);
     lv_obj_set_style_pad_all(tab, 8, 0);
     lv_obj_set_style_pad_row(tab, 10, 0);
@@ -532,6 +673,7 @@ void ProjectCreatorUI::build_fat_storage() {
         lv_obj_set_width(label, LV_PCT(100));
         auto widget = lv_textarea_create(column);
         lv_textarea_set_one_line(widget, true);
+        lv_obj_set_scrollbar_mode(widget, LV_SCROLLBAR_MODE_OFF);
         lv_textarea_set_max_length(widget, length);
         if (accepted) lv_textarea_set_accepted_chars(widget, accepted);
         lv_textarea_set_text(widget, initial.c_str());
@@ -746,14 +888,37 @@ Options ProjectCreatorUI::options() const {
     value.profile = lv_dropdown_get_selected(profile_) == 0 ? Profile::Minimal : Profile::Full;
     value.wifi = lv_obj_has_state(wifi_, LV_STATE_CHECKED);
     value.lvgl = lv_obj_has_state(lvgl_, LV_STATE_CHECKED);
-    value.platformio = lv_obj_has_state(platformio_, LV_STATE_CHECKED);
-    value.task_scheduler = value.profile == Profile::Full || lv_obj_has_state(task_scheduler_, LV_STATE_CHECKED);
+    read_lvgl_values(value);
+    value.sntp = lv_obj_has_state(sntp_, LV_STATE_CHECKED);
+    value.sntp_sync_on_startup = lv_obj_has_state(sntp_startup_, LV_STATE_CHECKED);
+    value.sntp_daily_sync = lv_obj_has_state(sntp_daily_, LV_STATE_CHECKED);
+    value.sntp_server = lv_textarea_get_text(sntp_server_);
+    const auto sntp_timeout = integer_field(sntp_timeout_, 0);
+    value.sntp_timeout_ms = sntp_timeout < 0 ? 0 : static_cast<unsigned>(sntp_timeout);
+    value.boot_title = lv_textarea_get_text(boot_title_);
+    value.boot_logo = std::filesystem::u8path(lv_textarea_get_text(boot_logo_));
+    value.boot_background_color = lv_textarea_get_text(boot_colors_[0]);
+    value.boot_title_color = lv_textarea_get_text(boot_colors_[1]);
+    value.boot_text_color = lv_textarea_get_text(boot_colors_[2]);
+    value.boot_muted_color = lv_textarea_get_text(boot_colors_[3]);
+    value.boot_bar_background_color = lv_textarea_get_text(boot_colors_[4]);
+    value.boot_bar_color = lv_textarea_get_text(boot_colors_[5]);
+    value.boot_error_color = lv_textarea_get_text(boot_colors_[6]);
+    value.task_scheduler = value.profile == Profile::Full || value.sntp || lv_obj_has_state(task_scheduler_, LV_STATE_CHECKED);
     value.vault = lv_obj_has_state(vault_, LV_STATE_CHECKED);
     value.amqp = lv_obj_has_state(amqp_, LV_STATE_CHECKED);
     value.coap = lv_obj_has_state(coap_, LV_STATE_CHECKED);
     value.dds = lv_obj_has_state(dds_, LV_STATE_CHECKED);
     value.lwm2m = lv_obj_has_state(lwm2m_, LV_STATE_CHECKED);
     value.websocket = lv_obj_has_state(websocket_, LV_STATE_CHECKED);
+    value.esphome_api = lv_obj_has_state(esphome_api_, LV_STATE_CHECKED);
+    value.ddns = lv_obj_has_state(ddns_, LV_STATE_CHECKED);
+    value.upnp = lv_obj_has_state(upnp_, LV_STATE_CHECKED);
+    read_network_values(value);
+    read_mqtt_values(value);
+    value.mqtt_agent = lv_obj_has_state(mqtt_agent_, LV_STATE_CHECKED);
+    value.mqtt = value.mqtt_agent || lv_obj_has_state(mqtt_, LV_STATE_CHECKED);
+    value.task_scheduler = value.task_scheduler || value.mqtt_agent;
     value.fat_filesystem = lv_obj_has_state(fat_filesystem_, LV_STATE_CHECKED);
     const auto backend = lv_dropdown_get_selected(fat_backend_);
     value.fat_backend = backend == 1 ? FatStorage::InternalFlash : backend == 2 ? FatStorage::Sdmmc :
@@ -776,12 +941,11 @@ Options ProjectCreatorUI::options() const {
     value.fat_sdspi_mosi = integer_field(fat_sdspi_mosi_);
     value.fat_sdspi_miso = integer_field(fat_sdspi_miso_);
     value.fat_sdspi_cs = integer_field(fat_sdspi_cs_);
-    value.grasp = value.vault || value.amqp || value.coap || value.dds || value.lwm2m || value.websocket || (value.lvgl && value.profile == Profile::Full) || lv_obj_has_state(grasp_, LV_STATE_CHECKED);
-    value.core_mqtt_agent = lv_obj_has_state(core_mqtt_agent_, LV_STATE_CHECKED);
-    value.core_mqtt = value.core_mqtt_agent || lv_obj_has_state(core_mqtt_, LV_STATE_CHECKED);
-    value.core_sntp = lv_obj_has_state(core_sntp_, LV_STATE_CHECKED);
-    value.core_json = lv_obj_has_state(core_json_, LV_STATE_CHECKED);
-    value.core_pkcs11 = lv_obj_has_state(core_pkcs11_, LV_STATE_CHECKED);
+    read_service_values(value);
+    value.grasp = detail::any_service_library(value) || value.sntp || value.vault || value.amqp || value.coap || value.dds || value.lwm2m || value.websocket || value.esphome_api || value.upnp || value.mqtt || value.mqtt_agent || (value.lvgl && value.profile == Profile::Full) || lv_obj_has_state(grasp_, LV_STATE_CHECKED);
+    value.core_mqtt = value.core_mqtt_agent = false;
+    // Legacy protocol-only flags stay in initial_ and YAML for compatibility;
+    // they are intentionally absent from the new library-selection interface.
     value.trace_enabled = lv_obj_has_state(trace_enabled_, LV_STATE_CHECKED);
     value.trace_stream = lv_obj_has_state(trace_stream_, LV_STATE_CHECKED);
     const auto trace_size = lv_dropdown_get_selected(trace_buffer_);
@@ -796,44 +960,65 @@ void ProjectCreatorUI::update_preview() {
         if (!busy_ && trace_capture) lv_obj_remove_state(field, LV_STATE_DISABLED);
         else lv_obj_add_state(field, LV_STATE_DISABLED);
     }
-    const bool mqtt_agent = lv_obj_has_state(core_mqtt_agent_, LV_STATE_CHECKED);
-    if (mqtt_agent) lv_obj_add_state(core_mqtt_, LV_STATE_CHECKED);
-    if (!busy_ && !mqtt_agent) lv_obj_remove_state(core_mqtt_, LV_STATE_DISABLED);
-    else lv_obj_add_state(core_mqtt_, LV_STATE_DISABLED);
+    const bool mqtt_agent = lv_obj_has_state(mqtt_agent_, LV_STATE_CHECKED);
+    if (mqtt_agent) lv_obj_add_state(mqtt_, LV_STATE_CHECKED);
+    if (!busy_ && !mqtt_agent) lv_obj_remove_state(mqtt_, LV_STATE_DISABLED);
+    else lv_obj_add_state(mqtt_, LV_STATE_DISABLED);
     const bool allow_lvgl = lv_dropdown_get_selected(profile_) == 1;
     if (!allow_lvgl) lv_obj_remove_state(lvgl_, LV_STATE_CHECKED);
     if (!busy_ && allow_lvgl) lv_obj_remove_state(lvgl_, LV_STATE_DISABLED);
     else lv_obj_add_state(lvgl_, LV_STATE_DISABLED);
-    if (allow_lvgl) lv_obj_add_state(task_scheduler_, LV_STATE_CHECKED);
-    if (!busy_ && !allow_lvgl) lv_obj_remove_state(task_scheduler_, LV_STATE_DISABLED);
+    if (detail::mqtt_sync_required(options()) || detail::services_need_time(options())) {
+        lv_obj_add_state(sntp_, LV_STATE_CHECKED); lv_obj_add_state(sntp_startup_, LV_STATE_CHECKED);
+    }
+    const bool include_sntp = lv_obj_has_state(sntp_, LV_STATE_CHECKED);
+    if (allow_lvgl || include_sntp || mqtt_agent) lv_obj_add_state(task_scheduler_, LV_STATE_CHECKED);
+    if (!busy_ && !allow_lvgl && !include_sntp && !mqtt_agent) lv_obj_remove_state(task_scheduler_, LV_STATE_DISABLED);
     else lv_obj_add_state(task_scheduler_, LV_STATE_DISABLED);
-    const bool needs_grasp = lv_obj_has_state(vault_, LV_STATE_CHECKED) ||
-        lv_obj_has_state(amqp_, LV_STATE_CHECKED) || lv_obj_has_state(coap_, LV_STATE_CHECKED) || lv_obj_has_state(dds_, LV_STATE_CHECKED) || lv_obj_has_state(lwm2m_, LV_STATE_CHECKED) || lv_obj_has_state(websocket_, LV_STATE_CHECKED) ||
+    const bool needs_grasp = detail::any_service_library(options()) || include_sntp || mqtt_agent || lv_obj_has_state(mqtt_, LV_STATE_CHECKED) || lv_obj_has_state(vault_, LV_STATE_CHECKED) ||
+        lv_obj_has_state(amqp_, LV_STATE_CHECKED) || lv_obj_has_state(coap_, LV_STATE_CHECKED) || lv_obj_has_state(dds_, LV_STATE_CHECKED) || lv_obj_has_state(lwm2m_, LV_STATE_CHECKED) || lv_obj_has_state(websocket_, LV_STATE_CHECKED) || lv_obj_has_state(esphome_api_, LV_STATE_CHECKED) || lv_obj_has_state(upnp_, LV_STATE_CHECKED) ||
         (allow_lvgl && lv_obj_has_state(lvgl_, LV_STATE_CHECKED));
     if (needs_grasp) lv_obj_add_state(grasp_, LV_STATE_CHECKED);
     if (!busy_ && !needs_grasp) lv_obj_remove_state(grasp_, LV_STATE_DISABLED);
     else lv_obj_add_state(grasp_, LV_STATE_DISABLED);
     const auto target = options().board;
+    const bool sntp_network = include_sntp && (lv_obj_has_state(sntp_startup_, LV_STATE_CHECKED) ||
+                                             lv_obj_has_state(sntp_daily_, LV_STATE_CHECKED));
+    const bool automatic_network = detail::managed_network_services(options()) || detail::managed_mqtt(options()) || detail::services_need_wifi(options());
+    if ((sntp_network || automatic_network) && target_info(target).wifi) lv_obj_add_state(wifi_, LV_STATE_CHECKED);
     if (!target_info(target).wifi) lv_obj_remove_state(wifi_, LV_STATE_CHECKED);
-    if (!busy_ && target_info(target).wifi) lv_obj_remove_state(wifi_, LV_STATE_DISABLED);
+    if (!busy_ && target_info(target).wifi && !sntp_network && !automatic_network) lv_obj_remove_state(wifi_, LV_STATE_DISABLED);
     else lv_obj_add_state(wifi_, LV_STATE_DISABLED);
     const auto value = options();
+    const auto& selected_target = target_info(value.board);
+    lv_label_set_text(overview_target_, (std::string(selected_target.label) + "\n" +
+        (value.profile == Profile::Minimal ? "Minimal application" : "Full services")).c_str());
+    std::string features;
+    for (const auto& item : {std::pair{value.wifi, "Wi-Fi"}, std::pair{value.lvgl, "LVGL"}}) {
+        if (item.first) { if (!features.empty()) features += "  /  "; features += item.second; }
+    }
+    const unsigned libraries = unsigned(value.task_scheduler) + unsigned(value.grasp) + unsigned(value.vault) +
+        unsigned(value.amqp) + unsigned(value.coap) + unsigned(value.dds) + unsigned(value.lwm2m) +
+        unsigned(value.websocket) + unsigned(value.esphome_api) + unsigned(value.ddns) + unsigned(value.upnp) + unsigned(value.fat_filesystem) + unsigned(value.sntp) +
+        unsigned(value.mqtt) + unsigned(value.mqtt_agent) + unsigned(value.core_sntp) +
+        unsigned(value.core_json) + unsigned(value.core_pkcs11) + unsigned(value.ota_manager) + unsigned(value.runtime_settings) + unsigned(value.diagnostics) + unsigned(value.app_state) + unsigned(value.mdns_service) + unsigned(value.http_service) + unsigned(value.mqtt_outbox);
+    if (!features.empty()) features += "\n";
+    features += std::to_string(libraries) + (libraries == 1 ? " optional library" : " optional libraries");
+    lv_label_set_text(overview_features_, features.c_str());
     try { lv_label_set_text(preview_, yaml(value).c_str()); }
     catch (const std::exception&) { lv_label_set_text(preview_, "Enter a valid project name to preview the configuration."); }
-    lv_label_set_text(build_files_, value.platformio
-        ? "Build files: platformio.ini and CMakePresets.json"
-        : "Build files: CMakePresets.json");
+    lv_label_set_text(build_files_, "Build system: ESP-IDF 6.1 / CMakePresets.json");
     if (!busy_ && !finished_) {
-        lv_label_set_text(commands_, value.platformio
-            ? "Open the generated folder in PlatformIO, or run:\n\npio run\n\nCMake presets are also included."
-            : "Open an ESP-IDF 6.1 terminal in the generated folder.\n\ncmake --preset espos\ncmake --build --preset espos");
+        lv_label_set_text(commands_, "Open an ESP-IDF 6.1 terminal in the generated folder.\n\ncmake --preset espos\ncmake --build --preset espos");
     }
     lv_label_set_text(destination_, (value.output_parent / std::filesystem::u8path(value.project_name)).u8string().c_str());
     std::string hint = value.profile == Profile::Minimal
         ? "Minimal starts an ESP-OS application task. Select Full to include LVGL and keyboard components."
         : "Full includes configuration, prediction and task services. LVGL is available on every target.";
-    if (value.lvgl) hint += value.board == Board::CrowPanelP4 ?
-        " The CrowPanel display and keyboard start automatically." : " Add a display and touch port for this board to show the keyboard.";
+    if (value.lvgl) hint += detail::effective_lvgl_board(value) == "custom" ?
+        " Select a board or configure a custom port in LVGL Setup." : " The selected display and touch setup starts automatically.";
+    if (value.board == Board::CrowPanelP4)
+        hint += " P4 uses the CrowPanel 9-inch hardware defaults (16 MiB flash).";
     if (target_info(value.board).preview) hint += " This processor has preview support in ESP-IDF 6.1.";
     if (!target_info(value.board).wifi) hint += " This processor has no Wi-Fi radio.";
     if (value.wifi && value.board == Board::CrowPanelP4)
@@ -859,6 +1044,12 @@ void ProjectCreatorUI::update_preview() {
                 "A new folder will contain the selected firmware source.");
         }
     }
+    update_boot_screen();
+    update_sntp();
+    update_lvgl();
+    update_network_services();
+    update_mqtt();
+    update_services();
     update_actions();
 }
 
@@ -897,7 +1088,27 @@ void ProjectCreatorUI::configure_qemu_viewer(const std::filesystem::path& execut
 }
 
 void ProjectCreatorUI::verify_interactions() {
+    const auto original_services = options();
+    for (auto* field : service_libraries_) lv_obj_remove_state(field, LV_STATE_CHECKED);
+    update_preview();
+    const auto original_tools = tools_;
+    open_tools();
+    if (tool_fields_.size() != 3 ||
+        std::filesystem::u8path(lv_textarea_get_text(tool_fields_[0])) != original_tools.idf_path ||
+        std::filesystem::u8path(lv_textarea_get_text(tool_fields_[1])) != original_tools.idf_python ||
+        std::filesystem::u8path(lv_textarea_get_text(tool_fields_[2])) != original_tools.cmake_executable)
+        throw std::runtime_error("Build tools did not expose the three native ESP-IDF paths");
+    auto* tool_actions = lv_obj_get_child(lv_obj_get_child(picker_, 0), -1);
+    lv_obj_send_event(lv_obj_get_child(tool_actions, 0), LV_EVENT_CLICKED, nullptr);
+    if (picker_ || tools_.idf_path != original_tools.idf_path || tools_.idf_python != original_tools.idf_python ||
+        tools_.cmake_executable != original_tools.cmake_executable)
+        throw std::runtime_error("Saving native Build tools changed or swapped SDK paths");
     verify_fat_storage_interactions();
+    verify_boot_screen_interactions();
+    verify_sntp_interactions();
+    verify_network_interactions();
+    verify_mqtt_interactions();
+    verify_lvgl_interactions();
     const auto original_tab = lv_tabview_get_tab_active(tabs_);
     lv_tabview_set_active(tabs_, 0, LV_ANIM_OFF);
     lv_obj_send_event(libraries_button_, LV_EVENT_CLICKED, nullptr);
@@ -905,26 +1116,26 @@ void ProjectCreatorUI::verify_interactions() {
         throw std::runtime_error("Choose libraries must open the library selections");
     lv_tabview_set_active(tabs_, original_tab, LV_ANIM_OFF);
     const auto original_libraries = options();
-    lv_obj_add_state(core_mqtt_agent_, LV_STATE_CHECKED);
-    lv_obj_send_event(core_mqtt_agent_, LV_EVENT_VALUE_CHANGED, nullptr);
-    if (!options().core_mqtt || !options().core_mqtt_agent || !lv_obj_has_state(core_mqtt_, LV_STATE_DISABLED))
-        throw std::runtime_error("MQTT Agent must include its coreMQTT dependency");
-    lv_obj_remove_state(core_mqtt_agent_, LV_STATE_CHECKED);
-    lv_obj_send_event(core_mqtt_agent_, LV_EVENT_VALUE_CHANGED, nullptr);
-    if (lv_obj_has_state(core_mqtt_, LV_STATE_DISABLED))
-        throw std::runtime_error("coreMQTT must be independently selectable without the Agent");
+    lv_obj_add_state(mqtt_agent_, LV_STATE_CHECKED);
+    lv_obj_send_event(mqtt_agent_, LV_EVENT_VALUE_CHANGED, nullptr);
+    if (!options().mqtt || !options().mqtt_agent || !lv_obj_has_state(mqtt_, LV_STATE_DISABLED))
+        throw std::runtime_error("MQTTAgent must include its MQTT dependency");
+    lv_obj_remove_state(mqtt_agent_, LV_STATE_CHECKED);
+    lv_obj_send_event(mqtt_agent_, LV_EVENT_VALUE_CHANGED, nullptr);
+    if (lv_obj_has_state(mqtt_, LV_STATE_DISABLED))
+        throw std::runtime_error("MQTT must be independently selectable without MQTTAgent");
     const auto original_library_profile = lv_dropdown_get_selected(profile_);
     lv_dropdown_set_selected(profile_, 0);
     lv_obj_send_event(profile_, LV_EVENT_VALUE_CHANGED, nullptr);
     const auto clear_application_libraries = [&] {
-        for (auto field : {task_scheduler_, grasp_, vault_, amqp_, coap_, dds_, lwm2m_, websocket_, fat_filesystem_})
+        for (auto field : {task_scheduler_, grasp_, vault_, amqp_, coap_, dds_, lwm2m_, websocket_, esphome_api_, ddns_, upnp_, mqtt_, mqtt_agent_, fat_filesystem_, sntp_})
             lv_obj_remove_state(field, LV_STATE_CHECKED);
     };
     clear_application_libraries();
     lv_obj_send_event(grasp_, LV_EVENT_VALUE_CHANGED, nullptr);
-    if (options().task_scheduler || options().grasp || options().vault || options().amqp || options().coap || options().dds || options().lwm2m || options().websocket || options().fat_filesystem)
+    if (options().task_scheduler || options().grasp || options().vault || options().amqp || options().coap || options().dds || options().lwm2m || options().websocket || options().esphome_api || options().ddns || options().upnp || options().fat_filesystem || options().sntp)
         throw std::runtime_error("Minimal profile must allow all application library selections off");
-    for (auto field : {task_scheduler_, grasp_, vault_, amqp_, coap_, dds_, lwm2m_, websocket_, fat_filesystem_}) {
+    for (auto field : {task_scheduler_, grasp_, vault_, amqp_, coap_, dds_, lwm2m_, websocket_, esphome_api_, ddns_, upnp_, mqtt_, mqtt_agent_, fat_filesystem_}) {
         clear_application_libraries();
         lv_obj_add_state(field, LV_STATE_CHECKED);
         lv_obj_send_event(field, LV_EVENT_VALUE_CHANGED, nullptr);
@@ -932,18 +1143,19 @@ void ProjectCreatorUI::verify_interactions() {
         if ((field == task_scheduler_ && !selected.task_scheduler) ||
             (field == grasp_ && !selected.grasp) || (field == vault_ && !selected.vault) ||
             (field == amqp_ && !selected.amqp) || (field == coap_ && !selected.coap) || (field == dds_ && !selected.dds) ||
-            (field == lwm2m_ && !selected.lwm2m) || (field == websocket_ && !selected.websocket) || (field == fat_filesystem_ && !selected.fat_filesystem))
+            (field == lwm2m_ && !selected.lwm2m) || (field == websocket_ && !selected.websocket) || (field == esphome_api_ && !selected.esphome_api) ||
+            (field == ddns_ && !selected.ddns) || (field == upnp_ && !selected.upnp) || (field == mqtt_ && !selected.mqtt) || (field == mqtt_agent_ && !selected.mqtt_agent) || (field == fat_filesystem_ && !selected.fat_filesystem))
             throw std::runtime_error("Application library checkbox did not update generation settings");
-        if ((field == vault_ || field == amqp_ || field == coap_ || field == dds_ || field == lwm2m_ || field == websocket_) &&
+        if ((field == vault_ || field == amqp_ || field == coap_ || field == dds_ || field == lwm2m_ || field == websocket_ || field == esphome_api_ || field == upnp_ || field == mqtt_ || field == mqtt_agent_) &&
             (!selected.grasp || !lv_obj_has_state(grasp_, LV_STATE_CHECKED) || !lv_obj_has_state(grasp_, LV_STATE_DISABLED)))
-            throw std::runtime_error("Vault, AMQP, CoAP, DDS-XRCE, LwM2M and WebSocket must include grasp");
-        if (field == fat_filesystem_ && (selected.grasp || lv_obj_has_state(grasp_, LV_STATE_DISABLED)))
-            throw std::runtime_error("The SDK FAT filesystem must not require grasp");
+            throw std::runtime_error("Selected memory-owning protocol libraries must include Grasp");
+        if ((field == fat_filesystem_ || field == ddns_) && (selected.grasp || lv_obj_has_state(grasp_, LV_STATE_DISABLED)))
+            throw std::runtime_error("The SDK FAT filesystem and bounded DDNS library must not require Grasp");
     }
     clear_application_libraries();
     lv_obj_send_event(amqp_, LV_EVENT_VALUE_CHANGED, nullptr);
     if (lv_obj_has_state(grasp_, LV_STATE_DISABLED))
-        throw std::runtime_error("grasp must be independently selectable without its dependents");
+        throw std::runtime_error("Grasp must be independently selectable without its dependents");
     lv_dropdown_set_selected(profile_, 1);
     lv_obj_send_event(profile_, LV_EVENT_VALUE_CHANGED, nullptr);
     if (!options().task_scheduler || !lv_obj_has_state(task_scheduler_, LV_STATE_DISABLED))
@@ -951,7 +1163,7 @@ void ProjectCreatorUI::verify_interactions() {
     lv_obj_add_state(lvgl_, LV_STATE_CHECKED);
     lv_obj_send_event(lvgl_, LV_EVENT_VALUE_CHANGED, nullptr);
     if (!options().grasp || !lv_obj_has_state(grasp_, LV_STATE_DISABLED))
-        throw std::runtime_error("LVGL must include grasp");
+        throw std::runtime_error("LVGL must include Grasp");
     lv_dropdown_set_selected(profile_, original_library_profile);
     if (original_libraries.lvgl) lv_obj_add_state(lvgl_, LV_STATE_CHECKED);
     else lv_obj_remove_state(lvgl_, LV_STATE_CHECKED);
@@ -959,11 +1171,12 @@ void ProjectCreatorUI::verify_interactions() {
         {task_scheduler_, original_libraries.task_scheduler}, {grasp_, original_libraries.grasp},
         {vault_, original_libraries.vault}, {amqp_, original_libraries.amqp},
         {coap_, original_libraries.coap}, {dds_, original_libraries.dds},
-        {lwm2m_, original_libraries.lwm2m}, {websocket_, original_libraries.websocket},
+        {lwm2m_, original_libraries.lwm2m}, {websocket_, original_libraries.websocket}, {esphome_api_, original_libraries.esphome_api},
+        {ddns_, original_libraries.ddns}, {upnp_, original_libraries.upnp},
         {fat_filesystem_, original_libraries.fat_filesystem},
-        {core_mqtt_, original_libraries.core_mqtt}, {core_mqtt_agent_, original_libraries.core_mqtt_agent},
-        {core_sntp_, original_libraries.core_sntp}, {core_json_, original_libraries.core_json},
-        {core_pkcs11_, original_libraries.core_pkcs11}};
+        {sntp_, original_libraries.sntp},
+        {mqtt_, original_libraries.mqtt}, {mqtt_agent_, original_libraries.mqtt_agent},
+        };
     for (const auto& item : library_values) {
         if (item.second) lv_obj_add_state(item.first, LV_STATE_CHECKED);
         else lv_obj_remove_state(item.first, LV_STATE_CHECKED);
@@ -1026,15 +1239,6 @@ void ProjectCreatorUI::verify_interactions() {
     if (original_wifi) lv_obj_add_state(wifi_, LV_STATE_CHECKED);
     else lv_obj_remove_state(wifi_, LV_STATE_CHECKED);
     lv_obj_send_event(board_, LV_EVENT_VALUE_CHANGED, nullptr);
-    const bool original_platformio = lv_obj_has_state(platformio_, LV_STATE_CHECKED);
-    if (original_platformio) lv_obj_remove_state(platformio_, LV_STATE_CHECKED);
-    else lv_obj_add_state(platformio_, LV_STATE_CHECKED);
-    lv_obj_send_event(platformio_, LV_EVENT_VALUE_CHANGED, nullptr);
-    if (options().platformio == original_platformio)
-        throw std::runtime_error("The PlatformIO checkbox did not update generation settings");
-    if (original_platformio) lv_obj_add_state(platformio_, LV_STATE_CHECKED);
-    else lv_obj_remove_state(platformio_, LV_STATE_CHECKED);
-    lv_obj_send_event(platformio_, LV_EVENT_VALUE_CHANGED, nullptr);
     const auto original_name = std::string(lv_textarea_get_text(name_));
     lv_textarea_set_text(name_, "");
     lv_obj_send_event(name_, LV_EVENT_VALUE_CHANGED, nullptr);
@@ -1058,16 +1262,28 @@ void ProjectCreatorUI::verify_interactions() {
         if (item.second) lv_obj_add_state(item.first, LV_STATE_CHECKED);
         else lv_obj_remove_state(item.first, LV_STATE_CHECKED);
     }
+    set_lvgl_values(original_libraries);
+    set_network_values(original_libraries);
+    if (original_libraries.wifi) lv_obj_add_state(wifi_, LV_STATE_CHECKED); else lv_obj_remove_state(wifi_, LV_STATE_CHECKED);
     update_preview();
     const auto restored = options();
+    if (detail::lvgl_metadata(restored) != detail::lvgl_metadata(original_libraries))
+        throw std::runtime_error("UI verification did not preserve LVGL display and buffer settings");
     if (restored.task_scheduler != original_libraries.task_scheduler || restored.grasp != original_libraries.grasp ||
-        restored.vault != original_libraries.vault || restored.amqp != original_libraries.amqp || restored.coap != original_libraries.coap || restored.dds != original_libraries.dds || restored.lwm2m != original_libraries.lwm2m || restored.websocket != original_libraries.websocket || restored.fat_filesystem != original_libraries.fat_filesystem)
+        restored.vault != original_libraries.vault || restored.amqp != original_libraries.amqp || restored.coap != original_libraries.coap || restored.dds != original_libraries.dds || restored.lwm2m != original_libraries.lwm2m || restored.websocket != original_libraries.websocket || restored.esphome_api != original_libraries.esphome_api || restored.ddns != original_libraries.ddns || restored.upnp != original_libraries.upnp || restored.fat_filesystem != original_libraries.fat_filesystem)
         throw std::runtime_error("UI interaction checks did not preserve application library selections");
+    set_service_values(original_services); set_sntp_values(original_services);
+    if (original_services.wifi) lv_obj_add_state(wifi_,LV_STATE_CHECKED); else lv_obj_remove_state(wifi_,LV_STATE_CHECKED);
+    if (original_services.task_scheduler) lv_obj_add_state(task_scheduler_,LV_STATE_CHECKED); else lv_obj_remove_state(task_scheduler_,LV_STATE_CHECKED);
+    update_preview(); verify_service_interactions();
 }
 
 void ProjectCreatorUI::begin_generation() {
     if (busy_) { cancel_ = true; return; }
     const auto value = options();
+    // Read UI-owned selections on this thread; the generation worker uses the
+    // same SDK/Python/tool snapshot even if the next operation changes them.
+    const auto selected_tools = tools_;
     const bool regenerate = destination_exists(value);
     if (const auto problem = regenerate ? validate_regeneration(value) : validate(value); !problem.empty()) {
         lv_label_set_text(status_, "Check project settings");
@@ -1099,7 +1315,7 @@ void ProjectCreatorUI::begin_generation() {
     try { remember(); } catch (const std::exception& error) {
         lv_label_set_text(detail_, error.what());
     }
-    worker_ = std::thread([this, value, regenerate] {
+    worker_ = std::thread([this, value, regenerate, selected_tools] {
         try {
             const auto progress_callback = [this](const Progress& progress) {
                 std::lock_guard<std::mutex> lock(mutex_);
@@ -1107,7 +1323,22 @@ void ProjectCreatorUI::begin_generation() {
             };
             auto generated = regenerate ? espos::creator::regenerate(value, progress_callback, &cancel_) :
                                          espos::creator::generate(value, progress_callback, &cancel_);
+            std::string editor_status;
+            try {
+                BuildRequest editor_request;
+                editor_request.project_directory = generated.project_directory;
+                editor_request.options = value;
+                editor_request.tools = selected_tools;
+                const auto editor = configure_vscode_project(editor_request);
+                editor_status = std::string(editor.configured ? "VS Code setup: " : "VS Code setup warning: ") + editor.message;
+            } catch (const std::exception& error) {
+                // Firmware generation has already committed successfully. A
+                // local editor setup problem must leave that result usable.
+                editor_status = std::string("VS Code setup warning: ") + error.what();
+            }
+            generated.build_instructions += "\n\n" + editor_status;
             std::lock_guard<std::mutex> lock(mutex_);
+            progress_.status = std::move(editor_status);
             result_ = std::move(generated);
         } catch (const std::exception& error) {
             std::lock_guard<std::mutex> lock(mutex_);
@@ -1142,10 +1373,28 @@ void ProjectCreatorUI::poll() {
     lv_label_set_text(status_, succeeded_ ? regenerating_ ? "Project regenerated" : "Project created" : "Generation stopped");
     color(status_, succeeded_ ? 0x18744a : 0xae482c);
     if (succeeded_) {
+        // A committed password is no longer a pending edit. Never replay a
+        // stale masked value over a credential rotated outside this window.
+        updating_network_ = true;
+        lv_textarea_set_text(mqtt_password_, "");
+        lv_textarea_set_placeholder_text(mqtt_password_, "Leave unchanged to keep the project secret");
+        mqtt_password_edited_ = false;
+        initial_.mqtt_password.clear(); initial_.mqtt_password_provided = false;
+        updating_services_ = true;
+        lv_textarea_set_text(service_paths_[2], ""); lv_textarea_set_text(service_paths_[3], "");
+        http_key_edited_ = http_token_edited_ = false;
+        initial_.http_private_key_file.clear(); initial_.http_token_file.clear(); initial_.http_private_key_provided = initial_.http_token_provided = false;
+        updating_services_ = false;
+        updating_network_ = false;
         lv_bar_set_value(bar_, 100, LV_ANIM_OFF);
         auto final_detail = std::to_string(result_.files) + " files  |  " + compact_bytes(result_.bytes)
             + "\n" + result_.project_directory.u8string();
         if (!result_.backup_directory.empty()) final_detail += "\nBackup: " + result_.backup_directory.u8string();
+        if (progress_.status.rfind("VS Code setup", 0) == 0) final_detail += "\n" + progress_.status;
+        if (progress_.status.rfind("VS Code setup warning:", 0) == 0) {
+            lv_label_set_text(status_, regenerating_ ? "Project regenerated; check VS Code setup" : "Project created; check VS Code setup");
+            color(status_, 0xae482c);
+        }
         lv_label_set_text(detail_, final_detail.c_str());
         lv_label_set_text(commands_, result_.build_instructions.c_str());
         if (options().lvgl && project_has_designed_ui(result_.project_directory)) {
@@ -1442,19 +1691,6 @@ void ProjectCreatorUI::begin_build(bool upload, bool emulate) {
                 pending_output_ += chunk;
                 if (pending_output_.size() > 262144) pending_output_.erase(0, pending_output_.size() - 262144);
             };
-            if (request.options.platformio) {
-                Command version;
-                version.executable = request.tools.platformio_executable;
-                version.arguments = {"--version"};
-                version.working_directory = request.project_directory;
-                std::string reply;
-                const auto result = run_process(version, [&](const std::string& chunk) { reply += chunk; output(chunk); }, &cancel_);
-                if (result.cancelled) throw std::runtime_error("Build cancelled.");
-                std::smatch match;
-                if (result.exit_code != 0 || !std::regex_search(reply, match, std::regex(R"(version\s+(\d+)\.(\d+))")) ||
-                    (std::stoi(match[1]) < 6 || (std::stoi(match[1]) == 6 && std::stoi(match[2]) < 2)))
-                    throw std::runtime_error("PlatformIO Core 6.2 or newer is required. Choose an updated executable in Tools.");
-            }
             auto commands = emulate ? plan_qemu_build(request, qemu_bundle) : plan_build(request);
             if (emulate) commands.push_back(plan_qemu(request, qemu_bundle,
                 qemu_viewer_executable_, qemu_viewer_headless_, qemu_input_script_, qemu_screenshot_, qemu_trace_viewer, trace_port));
@@ -1479,7 +1715,6 @@ void ProjectCreatorUI::begin_build(bool upload, bool emulate) {
                 child.environment["PYTHONUNBUFFERED"] = "1";
                 child.environment["NO_COLOR"] = "1";
                 child.environment["IDF_NOCOLOR"] = "1";
-                child.environment["PLATFORMIO_FORCE_COLOR"] = "false";
                 const auto result = run_process(child, output, &cancel_);
                 if (result.cancelled) throw std::runtime_error("Operation cancelled.");
                 if (result.exit_code != 0)
@@ -1529,7 +1764,7 @@ void ProjectCreatorUI::poll_build() {
     const auto elapsed = std::chrono::duration_cast<std::chrono::seconds>(std::chrono::steady_clock::now() - build_started_).count();
     std::string state = action_ == Action::Qemu ? qemu_running_ ? "QEMU running" : "Building for QEMU" :
         action_ == Action::Upload ? "Building / uploading" : "Building";
-    if (!qemu_running_) state += options().platformio ? " with PlatformIO" : " with ESP-IDF";
+    if (!qemu_running_) state += " with ESP-IDF";
     state += " - " + std::to_string(elapsed) + "s";
     lv_label_set_text(status_, state.c_str());
     const auto stage = "Step " + std::to_string(build_step_) + " of " + std::to_string(build_steps_) + " | " + log_path_.u8string();
@@ -1607,7 +1842,6 @@ void ProjectCreatorUI::open_tools() {
     lv_obj_set_width(explanation, LV_PCT(100));
     tool_fields_.clear();
     const std::pair<const char*, std::filesystem::path> fields[] = {
-        {"PlatformIO executable (Core 6.2+)", tools_.platformio_executable},
         {"ESP-IDF 6.1 directory", tools_.idf_path},
         {"ESP-IDF Python executable", tools_.idf_python},
         {"CMake executable", tools_.cmake_executable},
@@ -1616,12 +1850,14 @@ void ProjectCreatorUI::open_tools() {
         text(dialog, field.first, &lv_font_montserrat_14);
         auto input = lv_textarea_create(dialog);
         lv_textarea_set_one_line(input, true);
+        lv_obj_set_scrollbar_mode(input, LV_SCROLLBAR_MODE_OFF);
+        lv_obj_set_style_pad_all(input, 8, 0);
         lv_textarea_set_text(input, field.second.u8string().c_str());
         lv_obj_set_size(input, LV_PCT(100), 42);
         tool_fields_.push_back(input);
     }
     auto actions = box(dialog, LV_FLEX_FLOW_ROW);
-    button(actions, "Save", tools_action, this);
+    primary(button(actions, "Save", tools_action, this));
     button(actions, "Auto-detect", tools_action, this);
     button(actions, "Cancel", tools_action, this);
     lv_group_focus_obj(tool_fields_.front());
@@ -1634,15 +1870,14 @@ void ProjectCreatorUI::tools_action(lv_event_t* event) {
     if (action == "Cancel") { self->close_folder_picker(); return; }
     if (action == "Auto-detect") {
         const auto tools = discover_build_tools(self->options().source_root);
-        const std::filesystem::path values[] = {tools.platformio_executable, tools.idf_path, tools.idf_python, tools.cmake_executable};
-        for (size_t i = 0; i < 4; ++i) lv_textarea_set_text(self->tool_fields_[i], values[i].u8string().c_str());
+        const std::filesystem::path values[] = {tools.idf_path, tools.idf_python, tools.cmake_executable};
+        for (size_t i = 0; i < std::size(values); ++i) lv_textarea_set_text(self->tool_fields_[i], values[i].u8string().c_str());
         return;
     }
     BuildTools configured;
-    configured.platformio_executable = std::filesystem::u8path(lv_textarea_get_text(self->tool_fields_[0]));
-    configured.idf_path = std::filesystem::u8path(lv_textarea_get_text(self->tool_fields_[1]));
-    configured.idf_python = std::filesystem::u8path(lv_textarea_get_text(self->tool_fields_[2]));
-    configured.cmake_executable = std::filesystem::u8path(lv_textarea_get_text(self->tool_fields_[3]));
+    configured.idf_path = std::filesystem::u8path(lv_textarea_get_text(self->tool_fields_[0]));
+    configured.idf_python = std::filesystem::u8path(lv_textarea_get_text(self->tool_fields_[1]));
+    configured.cmake_executable = std::filesystem::u8path(lv_textarea_get_text(self->tool_fields_[2]));
     self->tools_ = discover_build_tools(self->options().source_root, configured);
     self->close_folder_picker();
     try { self->remember(); } catch (const std::exception& error) { lv_label_set_text(self->detail_, error.what()); }
@@ -1874,7 +2109,21 @@ void ProjectCreatorUI::verify_monitor_preview() {
 
 void ProjectCreatorUI::changed(lv_event_t* event) {
     auto self = static_cast<ProjectCreatorUI*>(lv_event_get_user_data(event));
-    if (self->updating_fat_) return;
+    if (self->updating_fat_ || self->updating_lvgl_ || self->updating_network_) return;
+    if (lv_event_get_target(event) == self->board_) {
+        auto value = self->options();
+        if (value.lvgl && value.lvgl_board == "automatic" && value.board == Board::CrowPanelP4) {
+            value.lvgl_width = 1024; value.lvgl_height = 600;
+            value.lvgl_buffer_lines = 16; value.lvgl_double_buffer = false;
+            value.lvgl_draw_buffers_in_psram = false;
+            value.lvgl_psram_mode = "automatic";
+            self->set_lvgl_values(value);
+        } else if (!detail::lvgl_psram_mode_selectable(value) && value.lvgl_psram_mode != "automatic") {
+            value.lvgl_psram_mode = "automatic";
+            self->set_lvgl_values(value);
+        }
+    }
+    if (lv_event_get_target(event) == self->mqtt_password_) self->mqtt_password_edited_ = true;
     self->finished_ = self->succeeded_ = false;
     self->update_preview();
 }
@@ -1918,11 +2167,14 @@ void ProjectCreatorUI::textarea_focus(lv_event_t* event) {
     lv_textarea_set_cursor_pos(static_cast<lv_obj_t*>(lv_event_get_target(event)), LV_TEXTAREA_CURSOR_LAST);
 }
 
-void ProjectCreatorUI::choose_folder(lv_obj_t* target) {
+void ProjectCreatorUI::choose_folder(lv_obj_t* target, bool files) {
     close_folder_picker();
+    picker_files_ = files;
     picker_target_ = target;
     picker_directory_ = std::filesystem::u8path(lv_textarea_get_text(target));
     std::error_code error;
+    if (files && std::filesystem::is_regular_file(picker_directory_, error))
+        picker_directory_ = picker_directory_.parent_path();
     if (picker_directory_.empty() || !std::filesystem::is_directory(picker_directory_, error))
         picker_directory_ = std::filesystem::current_path(error);
     picker_group_ = lv_group_create();
@@ -1945,10 +2197,12 @@ void ProjectCreatorUI::choose_folder(lv_obj_t* target) {
     lv_obj_set_style_pad_row(dialog, 12, 0);
     lv_obj_set_style_shadow_width(dialog, 40, 0);
     lv_obj_set_style_shadow_opa(dialog, LV_OPA_30, 0);
-    text(dialog, "Choose a directory", &lv_font_montserrat_20);
+    text(dialog, files ? (target == mqtt_ca_ ? "Choose a PEM CA certificate" : "Choose a PNG logo") : "Choose a directory", &lv_font_montserrat_20);
     auto path_row = box(dialog, LV_FLEX_FLOW_ROW);
     picker_path_ = lv_textarea_create(path_row);
     lv_textarea_set_one_line(picker_path_, true);
+    lv_obj_set_scrollbar_mode(picker_path_, LV_SCROLLBAR_MODE_OFF);
+    lv_obj_set_style_pad_all(picker_path_, 8, 0);
     lv_obj_set_size(picker_path_, 0, 42);
     lv_obj_set_flex_grow(picker_path_, 1);
     lv_group_add_obj(picker_group_, picker_path_);
@@ -1961,7 +2215,7 @@ void ProjectCreatorUI::choose_folder(lv_obj_t* target) {
     lv_obj_set_width(picker_error_, LV_PCT(100));
     color(picker_error_, 0xae482c);
     auto actions = box(dialog, LV_FLEX_FLOW_ROW);
-    button(actions, "Use this directory", folder_action, this);
+    if (!files) button(actions, "Use this directory", folder_action, this);
     button(actions, "Cancel", folder_action, this);
     refresh_folders();
     lv_group_focus_obj(picker_path_);
@@ -1976,12 +2230,21 @@ void ProjectCreatorUI::refresh_folders() {
     for (std::filesystem::directory_iterator it(picker_directory_, std::filesystem::directory_options::skip_permission_denied, error), end;
          !error && it != end; it.increment(error)) {
         std::error_code type_error;
-        if (it->is_directory(type_error)) picker_entries_.push_back(it->path());
+        bool include = it->is_directory(type_error);
+        if (picker_files_ && !include && it->is_regular_file(type_error)) {
+            auto extension = it->path().extension().u8string();
+            std::transform(extension.begin(), extension.end(), extension.begin(),
+                [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+            include = picker_target_ == mqtt_ca_ ? (extension == ".pem" || extension == ".crt" || extension == ".cer") : extension == ".png";
+        }
+        if (include) picker_entries_.push_back(it->path());
     }
     if (error) lv_label_set_text(picker_error_, error.message().c_str());
     std::sort(picker_entries_.begin(), picker_entries_.end());
     for (size_t i = 0; i < picker_entries_.size(); ++i) {
-        auto item = lv_list_add_button(picker_list_, LV_SYMBOL_DIRECTORY, picker_entries_[i].filename().u8string().c_str());
+        std::error_code entry_error;
+        const auto icon = std::filesystem::is_directory(picker_entries_[i], entry_error) ? LV_SYMBOL_DIRECTORY : LV_SYMBOL_IMAGE;
+        auto item = lv_list_add_button(picker_list_, icon, picker_entries_[i].filename().u8string().c_str());
         lv_obj_set_user_data(item, reinterpret_cast<void*>(i));
         lv_obj_add_event_cb(item, folder_selected, LV_EVENT_CLICKED, this);
     }
@@ -1997,6 +2260,7 @@ void ProjectCreatorUI::close_folder_picker() {
         picker_group_ = nullptr;
     }
     picker_ = picker_target_ = nullptr;
+    picker_files_ = false;
     picker_entries_.clear();
     tool_fields_.clear();
 }
@@ -2013,6 +2277,17 @@ void ProjectCreatorUI::folder_action(lv_event_t* event) {
     }
     auto path = std::filesystem::u8path(lv_textarea_get_text(self->picker_path_));
     std::error_code error;
+    if (self->picker_files_ && std::filesystem::is_regular_file(path, error)) {
+        auto extension = path.extension().u8string();
+        std::transform(extension.begin(), extension.end(), extension.begin(),
+            [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+        const bool certificate = self->picker_target_ == self->mqtt_ca_;
+        if (certificate ? (extension != ".pem" && extension != ".crt" && extension != ".cer") : extension != ".png") {
+            lv_label_set_text(self->picker_error_, certificate ? "Select a PEM certificate (.pem, .crt or .cer)." : "Select a PNG logo."); return;
+        }
+        lv_textarea_set_text(self->picker_target_, std::filesystem::absolute(path).u8string().c_str());
+        self->close_folder_picker(); self->update_preview(); return;
+    }
     if (!std::filesystem::is_directory(path, error)) {
         lv_label_set_text(self->picker_error_, "Enter an existing directory. You can also type a new destination in the main form.");
         return;
@@ -2030,6 +2305,11 @@ void ProjectCreatorUI::folder_selected(lv_event_t* event) {
     auto self = static_cast<ProjectCreatorUI*>(lv_event_get_user_data(event));
     const auto index = reinterpret_cast<size_t>(lv_obj_get_user_data(static_cast<lv_obj_t*>(lv_event_get_target(event))));
     if (index < self->picker_entries_.size()) {
+        std::error_code error;
+        if (self->picker_files_ && std::filesystem::is_regular_file(self->picker_entries_[index], error)) {
+            lv_textarea_set_text(self->picker_target_, self->picker_entries_[index].u8string().c_str());
+            self->close_folder_picker(); self->update_preview(); return;
+        }
         self->picker_directory_ = self->picker_entries_[index];
         self->refresh_folders();
     }

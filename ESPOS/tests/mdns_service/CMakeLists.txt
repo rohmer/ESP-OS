@@ -1,0 +1,7 @@
+cmake_minimum_required(VERSION 3.24)
+project(MDNSServiceTests LANGUAGES C CXX)
+enable_testing()
+add_subdirectory(../../components/mdns_service mdns_service)
+add_executable(mdns_service_tests Main.cpp)
+target_link_libraries(mdns_service_tests PRIVATE mdns_service::mdns_service)
+add_test(NAME MDNSLifecycle COMMAND mdns_service_tests)

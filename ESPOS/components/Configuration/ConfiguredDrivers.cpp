@@ -1,10 +1,12 @@
 #include "ConfigurationRuntime.h"
 
 #include <mutex>
+#include <atomic>
 #include <string>
 #include <vector>
 
 namespace {
+std::atomic<esp_err_t> startup_status{ESP_ERR_NOT_FINISHED};
 struct Entry {
     std::string id;
     std::unique_ptr<Driver> driver;
@@ -24,6 +26,8 @@ ConfigurationState &configuration_state()
 }  // namespace
 
 namespace espos {
+esp_err_t configured_drivers_status() noexcept { return startup_status.load(); }
+bool configured_drivers_ready() noexcept { return configured_drivers_status() == ESP_OK; }
 DriverManager &driver_manager()
 {
     return configuration_state().registry;
@@ -42,6 +46,7 @@ Driver *driver_by_id(std::string_view id)
 }
 
 namespace detail {
+void publish_configured_drivers_status(esp_err_t status) noexcept { startup_status.store(status); }
 I2cBus create_i2c_bus(const char *id, int sda, int scl, uint32_t frequency, bool pullups)
 {
     i2c_master_bus_config_t config{};
@@ -54,6 +59,7 @@ I2cBus create_i2c_bus(const char *id, int sda, int scl, uint32_t frequency, bool
 
     I2cBus bus{nullptr, frequency};
     const esp_err_t result = i2c_new_master_bus(&config, &bus.handle);
+    bus.status = result;
     if (result != ESP_OK) {
         ESP_LOGW("config", "Cannot initialize I2C bus %s: %s", id, esp_err_to_name(result));
     }
@@ -62,6 +68,7 @@ I2cBus create_i2c_bus(const char *id, int sda, int scl, uint32_t frequency, bool
 
 bool register_driver(const char *id, std::unique_ptr<Driver> driver)
 {
+    if (!id || !*id || !driver) return false;
     auto &state = configuration_state();
     std::lock_guard<std::mutex> lock(state.mutex);
     for (const auto &entry : state.entries) {

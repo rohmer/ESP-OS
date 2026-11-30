@@ -1,0 +1,11 @@
+espos: {name: startup-ui-fat-empty, profile: full}
+wifi: {enabled: false}
+lvgl: {enabled: true}
+libraries: {fat_filesystem: true}
+fat_filesystem:
+  backend: internal_flash
+  mount_path: /fat
+  partition_label: storage
+  partition_size_kib: 512
+i2c: []
+drivers: []

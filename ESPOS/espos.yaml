@@ -22,6 +22,18 @@ libraries:
   dds: false
   lwm2m: false
   websocket: false
+  esphome_api: false
+  mqtt: false
+  mqtt_agent: false
+  ota_manager: false
+  runtime_settings: false
+  diagnostics: false
+  app_state: false
+  mdns_service: false
+  http_service: false
+  mqtt_outbox: false
+  ddns: false
+  upnp: false
   fat_filesystem: false
   core_mqtt: false
   core_mqtt_agent: false
@@ -31,3 +43,80 @@ libraries:
 
 i2c: []
 drivers: []
+
+# Optional automatic services; library inclusion alone keeps caller-started APIs.
+ddns:
+  enabled: false
+  server: ""
+  port: 53
+  zone: ""
+  hostname: ""
+  ttl_seconds: 300
+  refresh_seconds: 300
+  timeout_ms: 3000
+  protocol: tcp
+  allow_unsigned_updates: false
+upnp:
+  enabled: false
+  device_name: "ESP-OS"
+  http_port: 8080
+  max_age_seconds: 1800
+
+# Optional MQTTAgent connection. Put passwords in a project-local ignored file.
+mqtt:
+  enabled: false
+  broker: ""
+  port: 8883
+  client_id: ""
+  username: ""
+  password_file: ""
+  tls: true
+  sync_time: true
+  ca_certificate: ""
+  tls_server_name: ""
+  allow_plaintext_credentials: false
+  keepalive_seconds: 60
+  connect_timeout_ms: 5000
+  retry_seconds: 5
+  poll_interval_ms: 20
+
+# Optional APIs remain caller-started unless enabled below.
+services:
+  ota_manager:
+    enabled: false
+    url: ""
+    ca_certificate: ""
+    require_signed: true
+    auto_reboot: false
+    flash_capacity_mib: 4
+    slot_size_kib: 0
+  runtime_settings:
+    enabled: false
+    partition: nvs
+    namespace: espos_cfg
+    require_encryption: false
+  diagnostics:
+    enabled: false
+    interval_ms: 1000
+    watchdog_timeout_ms: 0
+    core_dump: false
+  app_state:
+    enabled: false
+    queue_capacity: 32
+  mdns_service:
+    enabled: false
+    hostname: esp-os
+    instance: ESP-OS
+  http_service:
+    enabled: false
+    port: 8081
+    tls: false
+    server_certificate: ""
+    private_key_file: ""
+    token_file: ""
+  mqtt_outbox:
+    enabled: false
+    directory: /fat/mqtt-outbox
+    max_bytes: 262144
+    max_records: 256
+    retry_ms: 1000

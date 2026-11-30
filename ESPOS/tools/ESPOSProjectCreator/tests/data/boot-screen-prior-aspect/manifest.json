@@ -1,0 +1,114 @@
+[
+  {
+    "path": "main/Startup.cpp",
+    "file": "main/Startup.cpp",
+    "sha256": "d52686578a680bd53be3c3b5d9303c4001c09e1fa73e6d884038f54179dd64c6",
+    "lf": "18d069dd50a7c0bb",
+    "crlf": "7687f8792f729a27",
+    "exact": "18d069dd50a7c0bb"
+  },
+  {
+    "path": "main/StartupPlan.h",
+    "file": "main/StartupPlan.h",
+    "sha256": "24b548248f8d032b033af714fe5c25f7aa1d7908c8d1eb7ebc71580c502b9c57",
+    "lf": "9c898b39a7f5b407",
+    "crlf": "c6864039e3f36729",
+    "exact": "9c898b39a7f5b407"
+  },
+  {
+    "path": "main/StartupPlan.cpp",
+    "file": "main/StartupPlan.cpp",
+    "sha256": "53c626dbe09b4e20fe9478000914dfc60bcb01f14c3e9d922fa40d3e7b3fd206",
+    "lf": "0c8f8b34cce96165",
+    "crlf": "1321b19100732543",
+    "exact": "0c8f8b34cce96165"
+  },
+  {
+    "path": "main/Startup.h",
+    "file": "main/Startup.h",
+    "sha256": "6dafbdc8a92d1a0f101f35a2732503bf73aa4aca2adb71cae4ad9453cbe670a8",
+    "lf": "13e5430a3976ab44",
+    "crlf": "97dd3829ea0836a9",
+    "exact": "13e5430a3976ab44"
+  },
+  {
+    "path": "main/CMakeLists.txt",
+    "file": "main/CMakeLists.txt",
+    "sha256": "9709b0f698d2c6ea9ce1c067ef6429eeeb115731e08c89cb5333953f22c14698",
+    "lf": "1c089a1eb7ae86a9",
+    "crlf": "8b13781217c75675",
+    "exact": "8b13781217c75675"
+  },
+  {
+    "path": "Keyboard/StartupEsp.cpp",
+    "file": "Keyboard/StartupEsp.cpp",
+    "sha256": "cccf842ff81063b19f75d57638dee619c1651902a8fbe4f75c1b9e358b4a5f5c",
+    "lf": "24ff5097e400d124",
+    "crlf": "9c91d769ea52d823",
+    "exact": "24ff5097e400d124"
+  },
+  {
+    "path": "Keyboard/QemuStartupEsp.cpp",
+    "file": "Keyboard/QemuStartupEsp.cpp",
+    "sha256": "a13c075db2004c66bf0acf33b826bbf4a4263de2f10efce384bb887bb13e027a",
+    "lf": "be6d7f79ced8ea89",
+    "crlf": "03426272e6faaaa0",
+    "exact": "be6d7f79ced8ea89"
+  },
+  {
+    "path": "Keyboard/GeneratedUIStartup.cpp",
+    "file": "Keyboard/GeneratedUIStartup.cpp",
+    "sha256": "8ebd2789f487d2cd33c99a1b8042510b115a877e505118eb4691011d4ac92e3f",
+    "lf": "fcd2d49f58a04efa",
+    "crlf": "b7da6fb62c0d4cbd",
+    "exact": "fcd2d49f58a04efa"
+  },
+  {
+    "path": "Keyboard/include/espos_keyboard/detail/StartupController.h",
+    "file": "Keyboard/include/espos_keyboard/detail/StartupController.h",
+    "sha256": "f2a81b6bc4cc05c666317ef3eecdcc7561999b19581a6ef3236be2698a06d218",
+    "lf": "4bc3b91886059d53",
+    "crlf": "5ed1cb2bb7b5631f",
+    "exact": "4bc3b91886059d53"
+  },
+  {
+    "path": "Keyboard/include/espos_keyboard/Startup.h",
+    "file": "Keyboard/include/espos_keyboard/Startup.h",
+    "sha256": "ac6e51c73e4f5e788d193330b1c16d1e48037d0e271e5dbdf2868bcb152e27fd",
+    "lf": "430591e780708de0",
+    "crlf": "044a06e3f04c5552",
+    "exact": "430591e780708de0"
+  },
+  {
+    "path": "Keyboard/CMakeLists.txt",
+    "file": "Keyboard/CMakeLists.txt",
+    "sha256": "9f473e7de3b1ea527484db0dadd2b149f22dfe13f9db1dc3be41f71746d2a125",
+    "lf": "84bb5b8fca0048b1",
+    "crlf": "42ac45e63f05d7c1",
+    "exact": "84bb5b8fca0048b1"
+  },
+  {
+    "path": "Keyboard/include/espos_keyboard/DisplayPort.h",
+    "file": "Keyboard/include/espos_keyboard/DisplayPort.h",
+    "sha256": "b9eb28d60589547fbefd693237e7a30fcd1f26ea198e571bb20d2ab71618e423",
+    "lf": "fa569946bf80b680",
+    "crlf": "688fe655c21adec6",
+    "exact": "fa569946bf80b680"
+  },
+  {
+    "path": "Keyboard/CrowPanelDisplayEsp.cpp",
+    "file": "Keyboard/CrowPanelDisplayEsp.cpp",
+    "sha256": "aa7383bc475abf3b3ff1f3b088320e53b0ef9b565c39a55cca6c8d9c9566dd97",
+    "lf": "fca7375f79c4919d",
+    "crlf": "49968912aa4215a3",
+    "exact": "fca7375f79c4919d"
+  },
+  {
+    "path": "Keyboard/QemuDisplayEsp.cpp",
+    "file": "Keyboard/QemuDisplayEsp.cpp",
+    "sha256": "82b9213bca0679c56009e6c39f3aa910cff608aacdc83de5def5fa090c6fa420",
+    "lf": "f4b604e2cd05456a",
+    "crlf": "e125d5269ece8860",
+    "exact": "f4b604e2cd05456a"
+  }
+]

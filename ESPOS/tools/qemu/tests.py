@@ -46,39 +46,39 @@ class FlashImageTests(unittest.TestCase):
         (self.build / "app.bin").write_bytes(b"NEW")
         self.assertEqual(runner.make_flash(self.project, self.build)[0].read_bytes()[0x10000:0x10003], b"NEW")
 
-    def test_platformio_manifest(self):
+    def test_native_overlay_manifest(self):
         self.build.rename(self.project / "saved-build")
-        self.build = self.project / ".pio/build/espos"
+        self.build = self.project / ".creator/qemu/build-native"
         self.build.parent.mkdir(parents=True)
         (self.project / "saved-build").rename(self.build)
         self.assertTrue(runner.make_flash(self.project, self.build)[0].is_file())
 
-    def test_platformio_renamed_binaries_keep_idf_offsets(self):
+    def test_native_nested_images_keep_manifest_offsets(self):
         self.data["flash_files"] = {"0x0": "bootloader/bootloader.bin", "0x8000": "partition_table/partition-table.bin", "0x10000": "project.bin"}
         self.data.update(bootloader={"file": "bootloader/bootloader.bin"}, app={"file": "project.bin"})
         self.data["partition-table"] = {"file": "partition_table/partition-table.bin"}
-        (self.build / "bootloader.bin").write_bytes(b"PIOBOOT")
-        (self.build / "partitions.bin").write_bytes(b"PIOTABLE")
-        (self.build / "firmware.bin").write_bytes(b"PIOAPP")
+        (self.build / "bootloader").mkdir()
+        (self.build / "partition_table").mkdir()
+        (self.build / "bootloader/bootloader.bin").write_bytes(b"SDKBOOT")
+        (self.build / "partition_table/partition-table.bin").write_bytes(b"SDKTABLE")
+        (self.build / "project.bin").write_bytes(b"SDKAPP")
         self.write_manifest()
-        flash, _ = runner.make_flash(self.project, self.build, platformio=True)
+        flash, _ = runner.make_flash(self.project, self.build)
         image = flash.read_bytes()
-        self.assertEqual(image[:7], b"PIOBOOT")
-        self.assertEqual(image[0x8000:0x8008], b"PIOTABLE")
-        self.assertEqual(image[0x10000:0x10006], b"PIOAPP")
+        self.assertEqual(image[:7], b"SDKBOOT")
+        self.assertEqual(image[0x8000:0x8008], b"SDKTABLE")
+        self.assertEqual(image[0x10000:0x10006], b"SDKAPP")
 
-    def test_configured_ngram_partition_is_included_for_both_backends(self):
+    def test_configured_ngram_partition_is_included(self):
         payload = b"NGPK\x01\x00\x00\x00configured-model-and-index"
         self.data["flash_files"]["0x180000"] = "ngram.bin"
         self.data["ngram"] = {"offset": "0x180000", "file": "ngram.bin"}
         (self.build / "ngram.bin").write_bytes(payload)
         self.write_manifest()
-        for platformio in (False, True):
-            with self.subTest(platformio=platformio):
-                flash, _ = runner.make_flash(self.project, self.build, platformio=platformio)
-                image = flash.read_bytes()
-                self.assertEqual(image[0x180000:0x180000+len(payload)], payload)
-                self.assertEqual(image[0x180000+len(payload):0x180040], b"\xff" * (64-len(payload)))
+        flash, _ = runner.make_flash(self.project, self.build)
+        image = flash.read_bytes()
+        self.assertEqual(image[0x180000:0x180000+len(payload)], payload)
+        self.assertEqual(image[0x180000+len(payload):0x180040], b"\xff" * (64-len(payload)))
 
     def test_invalid_manifest_preserves_previous_image(self):
         flash, _ = runner.make_flash(self.project, self.build)

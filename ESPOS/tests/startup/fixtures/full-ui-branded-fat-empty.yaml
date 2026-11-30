@@ -1,0 +1,22 @@
+espos: {name: startup-branded-ui-fat-empty, profile: full}
+wifi: {enabled: false}
+lvgl: {enabled: true}
+boot_screen:
+  title: ORBIT SYSTEMS
+  logo: branding-logo.png
+  colors:
+    background: "#182C48"
+    title: "#F8C040"
+    text: "#F8F0E0"
+    muted: "#80A8D0"
+    bar_background: "#304C70"
+    bar: "#48D890"
+    error: "#F06088"
+libraries: {fat_filesystem: true}
+fat_filesystem:
+  backend: internal_flash
+  mount_path: /fat
+  partition_label: storage
+  partition_size_kib: 512
+i2c: []
+drivers: []

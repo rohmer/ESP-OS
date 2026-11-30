@@ -1,0 +1,6 @@
+#include "@creator@/3rdParty/LVGL/lv_conf_v9.h"
+// Preserve every public/private widget ABI option; replace only the allocator's
+// base arena and per-block limit with the actual device settings.
+#undef LV_MEM_SIZE
+#define LV_MEM_SIZE 65536
+#define LV_MEM_POOL_EXPAND_SIZE 0

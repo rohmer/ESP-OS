@@ -26,7 +26,7 @@ physical Wi-Fi/radio behaviour is not emulated by this UART workflow.
 
 Select **Upload to QEMU** in Project Creator to build the selected S3 project,
 load its bootloader, partition table and application into a flash image, and
-run it. Native CMake and PlatformIO output are supported. ESP-OS boot and UART
+run it using the native ESP-IDF CMake build. ESP-OS boot and UART
 messages appear in **Output**. **Stop** terminates the emulator and its process
 tree. A physical board and serial port are unnecessary. Hardware Upload remains
 separate and keeps its serial-monitor behaviour.
@@ -55,7 +55,21 @@ not used for this virtual panel.
 
 Graphical uploads use a separate QEMU build and configuration beneath
 `.creator/qemu/`, so the virtual panel does not change hardware build settings.
-Both native ESP-IDF and PlatformIO workflows are supported.
+The native ESP-IDF workflow uses `.creator/qemu/build-native` and its separate
+`sdkconfig-native`; the normal hardware build stays independent.
+The overlay disables Wi-Fi and automatic SNTP startup because this UART-based
+emulator has no usable Wi-Fi station. The SNTP library selection, server,
+timeout and schedule preferences remain available for application-managed use;
+the original hardware YAML and its daily time-sync policy are unchanged.
+
+The QEMU overlay uses UART0 as its only console and disables the USB
+Serial/JTAG connection monitor. That monitor can wait indefinitely for a USB
+PHY clock calibration in the bundled emulator, including when
+tracing links the USB driver. An exported UI with conflicting console
+requirements is rejected before project files change; its requirements file is
+preserved. Preparation backs up and recreates an older QEMU SDK configuration
+when the overlay changes; hardware console settings stay
+in the original SDK configuration.
 
 Protobuf UIs enable the emulator's 16 MiB of quad-mode PSRAM in the QEMU-only
 SDK defaults, including standard `malloc`/C++ allocations. Decoding the UI's
@@ -74,7 +88,7 @@ The `ngram` data partition is optional. With no external `ESPOS_NGRAM_MODEL`
 configured, its emulated flash remains erased and the keyboard uses its compiled
 bundled prediction model. Startup reports this as informational, rather than a
 corrupt-trie warning. Configured models are packed as `NGPK` and included from
-the build's flash manifest for both native and PlatformIO uploads; raw `.ngtr`
+the native build's flash manifest; raw `.ngtr`
 files must first be packed by the normal model build step. Nonempty malformed
 partition data still reports an error.
 
@@ -86,9 +100,8 @@ does not regenerate the project or replace an exported UI.
 After building, the runner can also be used directly:
 
 ```powershell
-python tools/qemu/run.py --project C:/path/to/project --backend native
-python tools/qemu/run.py --project C:/path/to/project --backend platformio
-python tools/qemu/run.py --project C:/path/to/project --backend native --build-dir .creator/qemu/build-native --sdkconfig .creator/qemu/sdkconfig-native --graphics --viewer-executable C:/path/to/ESPOSProjectCreator.exe
+python tools/qemu/run.py --project C:/path/to/project
+python tools/qemu/run.py --project C:/path/to/project --build-dir .creator/qemu/build-native --sdkconfig .creator/qemu/sdkconfig-native --graphics --viewer-executable C:/path/to/ESPOSProjectCreator.exe
 ```
 
 Use `--prepare-only` to create flash/eFuse images without launching QEMU.

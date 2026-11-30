@@ -1,3 +1,59 @@
+# ESPOS_WIFI_LINKER_COMPAT_BEGIN
+# ESP-IDF 6.1.1 owns timer placement. Generate a private Wi-Fi fragment only
+# when both components define the same mapping; retain 6.1.0 verbatim.
+function(_espos_wifi_timer_mapping contents output)
+    set(header "[mapping:esp_timer_wifi_pm]")
+    string(FIND "${contents}" "${header}" offset)
+    if(offset EQUAL -1)
+        set(${output} "" PARENT_SCOPE)
+        return()
+    endif()
+    string(SUBSTRING "${contents}" ${offset} -1 block)
+    string(FIND "${block}" "\n[" next_fragment)
+    if(NOT next_fragment EQUAL -1)
+        string(SUBSTRING "${block}" 0 ${next_fragment} block)
+    endif()
+    string(STRIP "${block}" block)
+    set(${output} "${block}" PARENT_SCOPE)
+endfunction()
+
+function(espos_wifi_linker_compat wifi_fragment timer_fragment output_dir output)
+    set(${output} "${wifi_fragment}" PARENT_SCOPE)
+    if(NOT EXISTS "${timer_fragment}")
+        return()
+    endif()
+    file(READ "${timer_fragment}" timer_contents)
+    string(REPLACE "\r\n" "\n" timer_contents "${timer_contents}")
+    _espos_wifi_timer_mapping("${timer_contents}" timer_mapping)
+    if(timer_mapping STREQUAL "")
+        return()
+    endif()
+    file(READ "${wifi_fragment}" wifi_contents)
+    string(REPLACE "\r\n" "\n" wifi_contents "${wifi_contents}")
+    _espos_wifi_timer_mapping("${wifi_contents}" wifi_mapping)
+    if(wifi_mapping STREQUAL "")
+        return()
+    endif()
+    if(NOT wifi_mapping STREQUAL timer_mapping)
+        message(FATAL_ERROR "ESP-OS Wi-Fi and ESP-IDF define different esp_timer_wifi_pm mappings; refusing to discard either mapping")
+    endif()
+    string(REPLACE "${wifi_mapping}" "" wifi_contents "${wifi_contents}")
+    file(MAKE_DIRECTORY "${output_dir}")
+    set(generated "${output_dir}/espos_wifi_linker.lf")
+    # Preserve timestamps on repeated configuration so ldgen stays incremental.
+    set(old_contents "")
+    if(EXISTS "${generated}")
+        file(READ "${generated}" old_contents)
+    endif()
+    if(NOT old_contents STREQUAL wifi_contents)
+        file(WRITE "${generated}" "${wifi_contents}")
+    endif()
+    set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS
+        "${wifi_fragment}" "${timer_fragment}")
+    set(${output} "${generated}" PARENT_SCOPE)
+endfunction()
+# ESPOS_WIFI_LINKER_COMPAT_END
+
 idf_build_get_property(idf_target IDF_TARGET)
 
 if(${idf_target} STREQUAL "linux")
@@ -40,6 +96,13 @@ if(CONFIG_ESP_WIFI_ENABLED OR CONFIG_ESP_HOST_WIFI_ENABLED)
     else()
         set(link_binary_libs 1)
         set(ldfragments "linker.lf")
+        # ESP-IDF 6.1.1 moved this timer mapping out of esp_wifi. Keep the
+        # bundled 6.1 baseline usable with both SDKs without editing either LF.
+        idf_build_get_property(espos_idf_path IDF_PATH)
+        idf_build_get_property(espos_build_dir BUILD_DIR)
+        espos_wifi_linker_compat("${CMAKE_CURRENT_LIST_DIR}/linker.lf"
+            "${espos_idf_path}/components/esp_timer/linker.lf"
+            "${espos_build_dir}/generated" ldfragments)
     endif()
 
     set(srcs

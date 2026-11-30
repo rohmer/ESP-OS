@@ -25,7 +25,7 @@ struct Fixture {
                  "components/cron_scheduler/CMakeLists.txt", "components/grasp/CMakeLists.txt"})
             put(options.source_root / file, "# fixture\n");
         project = options.output_parent / options.project_name;
-        put(project / "project.json", R"({"format":1,"generator":"ESPOS Project Creator","name":"editor-project","target":"esp32s3","profile":"minimal","wifi":false,"lvgl":false,"platformio":false})");
+        put(project / "project.json", R"({"format":1,"generator":"ESPOS Project Creator","name":"editor-project","target":"esp32s3","profile":"minimal","wifi":false,"lvgl":false})");
         put(project / "espos.yaml", "espos:\n  name: editor-project\n  profile: minimal\nwifi:\n  enabled: false\nlvgl:\n  enabled: false\ni2c: []\ndrivers: []\n");
         put(project / "CMakeLists.txt", "# project\n");
         put(project / "CMakePresets.json", "{}\n");

@@ -1,9 +1,17 @@
-# ESP-OS memory management with grasp
+# ESP-OS memory management with Grasp
 
-Use **grasp** for new ESP-OS C++ dynamic-memory ownership. Fixed-capacity,
+Use **Grasp** for new ESP-OS C++ dynamic-memory ownership. Fixed-capacity,
 permanent services can remain static; the built-in cron scheduler uses static
 storage and requires no dynamic allocation. SDK objects and third-party
 libraries keep their documented ownership/release functions.
+
+The CrowPanel Advance 7 ESP32-S3 hardware framebuffer is Grasp-owned PSRAM with
+explicit DMA capability and alignment. The RGB driver borrows it through
+ESP-IDF's public caller-framebuffer API; the panel is deleted before Grasp frees
+the storage. The SDK retains its internal DMA bounce buffers. The P4 MIPI-DPI
+framebuffer uses the [ESP-OS caller-buffer extension](p4-framebuffer.md), with
+the same Grasp allocation and delete-before-free contract. See
+[LVGL setup](lvgl-setup.md).
 
 The source is [components/grasp](../components/grasp/README.md). The library
 is C++20 and builds locally for ESP-IDF and desktop. Its optional integrations
@@ -58,7 +66,7 @@ follow that target's instruction-memory access rules.
 `allocate`, `calloc`, `reallocate`, `create` and `makeUnique` do not throw.
 Invalid requests, overflow and allocation failure return null/empty ownership.
 `calloc` zeroes the payload. A zero-size new allocation returns null.
-`free(nullptr)` is safe. Pair grasp allocations with `grasp::free`,
+`free(nullptr)` is safe. Pair Grasp allocations with `grasp::free`,
 `grasp::destroy` or its RAII owner; do not mix allocator families.
 
 ```cpp
@@ -71,7 +79,7 @@ const auto actual_region = payload.region();
 // Moving payload transfers ownership. resize(0) and reset() release it.
 ```
 
-`reallocate` accepts a pointer from a default-aligned grasp allocation or
+`reallocate` accepts a pointer from a default-aligned Grasp allocation or
 `calloc`. Passing null behaves like allocation; size zero frees and returns
 null. A failed nonzero resize preserves the original block. Reallocation
 uses the placement supplied on that call and may move the block. It does not
@@ -104,7 +112,7 @@ grasp::free(samples);
 
 `create`/`makeUnique` require nothrow constructors. `destroy` requires a
 nothrow destructor. Raw pointers returned by `release()` transfer ownership
-to the caller; the caller must eventually use the corresponding grasp release.
+to the caller; the caller must eventually use the corresponding Grasp release.
 
 ## Containers and allocation failure
 
@@ -121,12 +129,12 @@ lookup.emplace(3, 21.5f);
 `grasp::Allocator<T>` can be passed to other standard containers.
 `makeShared<T>(placement, args...)` uses it for the object/control allocation.
 Placement governs that allocation, not nested objects: a vector of ordinary
-`std::string` still uses each string's ordinary allocator. Choose grasp-aware
+`std::string` still uses each string's ordinary allocator. Choose Grasp-aware
 nested types when all payloads must follow a placement policy. Small-string
 optimization may store short strings directly inside their owning object.
 Allocator placement does not propagate on container assignment or swap.
 Follow the standard container contract: do not swap containers with unequal
-grasp allocators (for example, different placements).
+Grasp allocators (for example, different placements).
 
 STL and PMR allocators must not return null on failure. With exceptions
 enabled they throw `std::bad_alloc`; with exceptions disabled they terminate
@@ -281,7 +289,7 @@ model is a better match than owning a raw task.
 `regionOf(pointer)` distinguishes internal/external memory on ESP32.
 `memoryStats(Region::Internal/External)` returns optionals for total, free,
 minimum free and largest free block sizes. These are snapshots of the SDK
-heap, including allocations made outside grasp, not per-object ownership or
+heap, including allocations made outside Grasp, not per-object ownership or
 leak tracking. A desktop backend reports Unknown/empty statistics.
 
 Optional advanced diagnostics count allocation attempts, successes, failures,
@@ -297,15 +305,24 @@ allocations are in progress. Reset counters at a quiescent boundary when exact
 before/after accounting is required. These APIs do not make buffer contents
 safe for concurrent reads/writes without your own synchronization.
 
-ESP-OS links grasp into both minimal and full projects. Project Creator copies
+ESP-OS links Grasp into both minimal and full projects. Project Creator copies
 its source, MIT license, provenance and examples when generating/regenerating
 a project, omitting test build workspaces. Components using its API declare
 `REQUIRES grasp` or `PRIV_REQUIRES grasp` and inherit C++20 support. Display
-panel ownership and aligned LVGL draw buffers use grasp; CrowPanel's rotation
+panel ownership and aligned LVGL draw buffers use Grasp; CrowPanel's rotation
 buffer continues to require PSRAM. Flash-mapped tries stay in flash.
+
+When PSRAM is available, LVGL software-renderer layer pixels also use Grasp
+with `RequireExternal`. This lets scaled application screens render without
+requesting large pixel blocks from the bounded widget/TLSF pools. Only pixel
+allocation/free callbacks change; image/font cache handlers, alignment and cache
+maintenance retain LVGL's contracts. Layer ownership lasts through `lv_deinit()`.
+These temporary allocations are separate from the **Draw buffers in PSRAM**
+setting and from the hardware framebuffer. See [display setup](lvgl-setup.md)
+for the memory breakdown and native rendering measurements.
 
 This is an allocation-policy layer over the platform heap. It does not replace
 the kernel heap, globally intercept `malloc`/`new`, compact memory, synchronize
 access to your buffer contents, or change managed C# allocation. Existing
 driver-owned resources keep their driver release functions. The project
-[AGENTS.md](../AGENTS.md) records grasp for future ESP-OS firmware work.
+[AGENTS.md](../AGENTS.md) records Grasp for future ESP-OS firmware work.

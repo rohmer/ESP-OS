@@ -1,4 +1,4 @@
-# grasp examples
+# Grasp examples
 
 These examples demonstrate checked buffer/object ownership and placement-aware
 containers. Read the [memory guide](../../docs/memory-management.md) for failure

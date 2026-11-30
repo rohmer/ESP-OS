@@ -1,0 +1,5 @@
+espos: {name: startup-full-ui, profile: full}
+wifi: {enabled: false}
+lvgl: {enabled: true}
+i2c: []
+drivers: []

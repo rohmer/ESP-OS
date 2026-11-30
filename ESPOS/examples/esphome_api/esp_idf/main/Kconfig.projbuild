@@ -1,0 +1,9 @@
+menu "ESPHome API example"
+config EXAMPLE_ESPHOME_KEY
+    string "Device Noise PSK (32 bytes in base64)"
+    default ""
+    help
+        Provision a unique key for this example and enter the same key in
+        Home Assistant. The placeholder refuses to start; there is no
+        automatic plaintext fallback. sdkconfig contains this secret.
+endmenu

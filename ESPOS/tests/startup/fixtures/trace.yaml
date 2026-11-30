@@ -1,0 +1,3 @@
+espos: {name: startup-trace, profile: minimal}
+wifi: {enabled: false}
+trace: {enabled: true, stream: true, buffer_events: 256}

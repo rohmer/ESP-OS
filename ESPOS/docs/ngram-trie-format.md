@@ -107,7 +107,9 @@ Use `FollowFrom` to extend an existing lookup with normalized UTF-8 bytes. Autoc
 
 ## ESP32-S3 port
 
-The checked-in build profile targets an ESP32-S3 at 160 MHz with 2 MiB of flash. It reserves a 128 KiB read-only `ngram` data partition at `0x110000`. The model image has a 48-byte `NGPK` header with version 1, both payload sizes, and the model's SHA-256, followed by the NGTR v3 model and NGIX index. The image built with `enUS64.ngtr` is 112,907 bytes.
+The checked-in build profile targets an ESP32-S3 at 160 MHz with at least 4 MiB of flash. Its factory application partition is 3 MiB at `0x10000`; it reserves a 128 KiB read-only `ngram` data partition at `0x310000`. The model image has a 48-byte `NGPK` header with version 1, both payload sizes, and the model's SHA-256, followed by the NGTR v3 model and NGIX index. The image built with `enUS64.ngtr` is 112,907 bytes.
+
+Older generic profiles used a 1 MiB factory application and placed `ngram` at `0x110000`. After upgrading that layout, rebuild and upload the matching partition table, application and n-gram image together. Project Creator upgrades only unchanged generated or exact stock legacy generic layouts, preserving the old files and SDK build state in its regeneration backup. Customized partition tables and existing FAT layouts require a manual merge. Minimal profiles and the 16 MiB CrowPanel presets retain their layouts.
 
 `FlashPredictor` maps the model and index with `esp_partition_mmap`. The C++ reader uses the checkpoints to find node records without expanding the model. Autocorrect reads terminal counts directly from v3. Prefix ranking uses the exact nonleaf masses in the index. `DefaultPredictor()` exposes the mounted model through `Trie()`, folded prefix results through `SuggestFolded`, and UTF-8 word correction through `Autocorrect`. Pass the latest two committed words from the same sentence as context. Use one caller per predictor instance. [ESP-IDF flash mapping](https://docs.espressif.com/projects/esp-idf/en/stable/esp32s3/api-reference/peripherals/spi_flash/index.html)
 

@@ -43,28 +43,19 @@ struct Fixture {
         try { if (fs::weakly_canonical(root).parent_path() == parent && root.filename().u8string().rfind(".espos-qemu-tests-", 0) == 0) fs::remove_all(root); } catch (...) {}
     }
 };
-void test_native_and_platformio() {
+void test_native_routing() {
     Fixture fixture;
     check(validate_qemu(fixture.request, fixture.bundle).empty(), "Native emulator fixture should validate");
-    for (const bool platformio : {false, true}) {
-        fixture.request.options.platformio = platformio;
-        const auto command = plan_qemu(fixture.request, fixture.bundle);
-        check(command.executable == fixture.request.tools.idf_python, "QEMU runner used the wrong Python");
-        check(command.arguments == std::vector<std::string>{(fixture.bundle / "run.py").u8string(), "--project", fixture.request.project_directory.u8string(),
-              "--backend", platformio ? "platformio" : "native", "--target", "esp32s3"}, "QEMU command does not preserve explicit argv/backend/target");
-        check(command.working_directory == fixture.request.project_directory, "QEMU command used the wrong project");
-        check(command.environment.at("PYTHONUNBUFFERED") == "1", "Virtual UART output must stream without Python buffering");
-        check(std::find(command.arguments.begin(), command.arguments.end(), "--port") == command.arguments.end(), "QEMU must not use a physical serial port");
-    }
+    const auto command = plan_qemu(fixture.request, fixture.bundle);
+    check(command.executable == fixture.request.tools.idf_python, "QEMU runner used the wrong Python");
+    check(command.arguments == std::vector<std::string>{(fixture.bundle / "run.py").u8string(), "--project",
+          fixture.request.project_directory.u8string(), "--target", "esp32s3"},
+          "QEMU command does not preserve explicit native project and target arguments");
+    check(command.working_directory == fixture.request.project_directory, "QEMU command used the wrong project");
+    check(command.environment.at("PYTHONUNBUFFERED") == "1", "Virtual UART output must stream without Python buffering");
+    check(std::find(command.arguments.begin(), command.arguments.end(), "--port") == command.arguments.end(), "QEMU must not use a physical serial port");
     fixture.request.tools.idf_python.clear();
-#ifdef _WIN32
-    fixture.request.tools.platformio_executable = fixture.root / "pio/Scripts/platformio.exe";
-    put(fixture.root / "pio/Scripts/python.exe");
-#else
-    fixture.request.tools.platformio_executable = fixture.root / "pio/bin/pio";
-    put(fixture.root / "pio/bin/python");
-#endif
-    check(validate_qemu(fixture.request, fixture.bundle).empty(), "PlatformIO's sibling Python should work");
+    check(!validate_qemu(fixture.request, fixture.bundle).empty(), "QEMU must require the configured SDK Python");
 }
 void test_rejections() {
     Fixture fixture;
@@ -109,10 +100,10 @@ void test_live_trace_routing() {
 }
 int main() {
     try {
-        test_native_and_platformio();
+        test_native_routing();
         test_rejections();
         test_live_trace_routing();
-        std::cout << "QEMU target, native/PlatformIO command routing, and interpreter tests passed\n";
+        std::cout << "QEMU target, native SDK command routing, and interpreter tests passed\n";
         return 0;
     } catch (const std::exception& error) { std::cerr << error.what() << '\n'; return 1; }
 }

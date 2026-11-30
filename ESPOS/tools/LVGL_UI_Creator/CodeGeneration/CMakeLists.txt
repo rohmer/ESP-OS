@@ -21,6 +21,11 @@ add_custom_command(OUTPUT "${micropython_source_header}"
 set(espos_adapter_source "${CMAKE_CURRENT_BINARY_DIR}/include/ESPOSAdapterSource.h")
 set(espos_adapter_template "${PROJECT_SOURCE_DIR}/Integrations/ESPOS/templates/Keyboard/GeneratedUIStartup.cpp")
 set(espos_adapter_cmake "${PROJECT_SOURCE_DIR}/Integrations/ESPOS/templates/Keyboard/CMakeLists.txt")
+get_filename_component(espos_firmware_root "${PROJECT_SOURCE_DIR}/../.." ABSOLUTE)
+if(EXISTS "${espos_firmware_root}/Keyboard/GeneratedUIStartup.cpp")
+    set(espos_adapter_template "${espos_firmware_root}/Keyboard/GeneratedUIStartup.cpp")
+    set(espos_adapter_cmake "${espos_firmware_root}/Keyboard/CMakeLists.txt")
+endif()
 set(espos_lvgl_kconfig "${PROJECT_SOURCE_DIR}/3rdParty/LVGL/lvgl/Kconfig")
 add_custom_command(OUTPUT "${espos_adapter_source}"
     COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/EmbedESPOSAdapter.py"

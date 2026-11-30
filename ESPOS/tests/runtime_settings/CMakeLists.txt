@@ -1,0 +1,7 @@
+cmake_minimum_required(VERSION 3.22)
+project(RuntimeSettingsTests LANGUAGES CXX)
+enable_testing()
+add_subdirectory(../../components/runtime_settings runtime_settings)
+add_executable(runtime_settings_tests Main.cpp)
+target_link_libraries(runtime_settings_tests PRIVATE runtime_settings)
+add_test(NAME runtime_settings_records COMMAND runtime_settings_tests)

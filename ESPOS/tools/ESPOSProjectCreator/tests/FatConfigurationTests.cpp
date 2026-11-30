@@ -88,7 +88,12 @@ void partition_layouts()
     put(base + "storage,data,fat,0x130000,64K\n"); fails([&] { detail::fat_partition_table(options); });
     put("factory,app,factory,0x11000,1M\n"); fails([&] { detail::fat_partition_table(options); });
     put("factory,0x0,factory,0x11000,1M\n"); fails([&] { detail::fat_partition_table(options); });
-    put("factory,app,factory,0x10000,2M\n"); fails([&] { detail::fat_partition_table(options); });
+    put("factory,app,factory,0x10000,4M\n"); fails([&] { detail::fat_partition_table(options); });
+    put("factory,app,factory,0x10000,3M\nngram,data,0x40,0x310000,128K,readonly\n");
+    options.fat_partition_size_kib = 832;
+    check(detail::fat_partition_table(options).find("storage,data,fat,0x330000,0xd0000") != std::string::npos,
+          "Full 4 MiB flash capacity should fit the 3 MiB app, n-gram and exact remaining FAT space");
+    options.fat_partition_size_kib = 836; fails([&] { detail::fat_partition_table(options); });
     put("# empty\n"); fails([&] { detail::fat_partition_table(options); });
     options.profile = Profile::Minimal; options.board = Board::CrowPanelP4;
     options.fat_partition_size_kib = 8192;

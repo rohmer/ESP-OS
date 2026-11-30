@@ -1,0 +1,11 @@
+cmake_minimum_required(VERSION 3.22)
+project(ESPHomeApiExample LANGUAGES C CXX)
+find_package(Threads REQUIRED)
+add_subdirectory("${CMAKE_CURRENT_LIST_DIR}/../../../components/esphome_api" esphome_api)
+add_executable(esphome_api_example main.cpp)
+target_link_libraries(esphome_api_example PRIVATE esphome_api::esphome_api Threads::Threads)
+if(MSVC)
+    target_compile_options(esphome_api_example PRIVATE /utf-8 /W4)
+    # getenv is read-only here; the example never mutates the environment.
+    target_compile_definitions(esphome_api_example PRIVATE _CRT_SECURE_NO_WARNINGS)
+endif()

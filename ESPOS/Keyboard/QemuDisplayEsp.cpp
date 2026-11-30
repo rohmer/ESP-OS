@@ -1,4 +1,5 @@
 #include "espos_keyboard/DisplayPort.h"
+#include "espos_keyboard/detail/DisplayDrawBuffer.h"
 
 #include <algorithm>
 #include <array>
@@ -20,7 +21,15 @@ constexpr char tag[] = "qemu_keyboard";
 constexpr std::int32_t screen_width = 800, screen_height = 480;
 constexpr std::uintptr_t registers_address = 0x21000000;
 constexpr std::uintptr_t framebuffer_address = 0x20000000;
-constexpr std::size_t draw_bytes = screen_width * 40 * sizeof(std::uint16_t);
+#ifdef ESPOS_LVGL_BUFFER_LINES
+constexpr std::size_t draw_lines = ESPOS_LVGL_BUFFER_LINES;
+constexpr bool double_buffer = ESPOS_LVGL_DOUBLE_BUFFER != 0;
+#else
+constexpr std::size_t draw_lines = 40;
+constexpr bool double_buffer = false;
+#endif
+static_assert(draw_lines > 0 && draw_lines <= 128);
+constexpr std::size_t draw_bytes = screen_width * draw_lines * sizeof(std::uint16_t);
 constexpr uart_port_t pointer_uart = UART_NUM_1;
 constexpr std::int64_t touch_timeout_us = 2 * 1000 * 1000;
 
@@ -36,6 +45,7 @@ struct Touch {
 
 struct Panel {
     void* draw_buffer = nullptr;
+    void* second_draw_buffer = nullptr;
     lv_indev_t* pointer = nullptr;
     lv_timer_t* retry_timer = nullptr;
     lv_display_t* display = nullptr;
@@ -56,6 +66,7 @@ struct Panel {
         if (retry_timer) lv_timer_delete(retry_timer);
         if (uart_open) uart_driver_delete(pointer_uart);
         grasp::free(draw_buffer);
+        grasp::free(second_draw_buffer);
     }
 
     void push(const Touch& touch)
@@ -199,33 +210,20 @@ void retry_frame(lv_timer_t* timer)
 }
 } // namespace
 
-esp_err_t configure_board_display(lv_display_t* display)
+esp_err_t configure_boot_display(lv_display_t* display)
 {
     if (!display) return ESP_ERR_INVALID_ARG;
     if (reg(0x00) != 0x00000002) return ESP_ERR_NOT_SUPPORTED;
     auto panel = grasp::makeUnique<Panel>(grasp::Placement::Internal);
     if (!panel) return ESP_ERR_NO_MEM;
-    panel->draw_buffer = grasp::allocate({
-        .sizeBytes = draw_bytes, .placement = grasp::Placement::Internal, .alignment = 64});
-    if (!panel->draw_buffer) return ESP_ERR_NO_MEM;
-    uart_config_t serial{};
-    serial.baud_rate = 115200;
-    serial.data_bits = UART_DATA_8_BITS;
-    serial.parity = UART_PARITY_DISABLE;
-    serial.stop_bits = UART_STOP_BITS_1;
-    serial.flow_ctrl = UART_HW_FLOWCTRL_DISABLE;
-    serial.source_clk = UART_SCLK_DEFAULT;
-    auto status = uart_param_config(pointer_uart, &serial);
-    if (status != ESP_OK) return status;
-    status = uart_driver_install(pointer_uart, 2048, 0, 0, nullptr, 0);
-    if (status != ESP_OK) return status;
-    panel->uart_open = true;
-    panel->pointer = lv_indev_create();
-    if (!panel->pointer) return ESP_ERR_NO_MEM;
-    lv_indev_set_type(panel->pointer, LV_INDEV_TYPE_POINTER);
-    lv_indev_set_display(panel->pointer, display);
-    lv_indev_set_user_data(panel->pointer, panel.get());
-    lv_indev_set_read_cb(panel->pointer, read_pointer);
+    const auto draw_request = detail::cpu_draw_buffer_request(draw_bytes);
+    panel->draw_buffer = grasp::allocate(draw_request);
+    if constexpr (double_buffer) panel->second_draw_buffer = grasp::allocate(draw_request);
+    if (!panel->draw_buffer || (double_buffer && !panel->second_draw_buffer)) {
+        ESP_LOGE(tag, "Cannot allocate %u x %u-byte LVGL draw buffers in %s; no fallback. Check memory and PSRAM initialization",
+                 double_buffer ? 2u : 1u, unsigned(draw_bytes), detail::draw_buffer_memory_name);
+        return ESP_ERR_NO_MEM;
+    }
     panel->display = display;
     panel->retry_timer = lv_timer_create(retry_frame, 100, panel.get());
     if (!panel->retry_timer) return ESP_ERR_NO_MEM;
@@ -236,9 +234,46 @@ esp_err_t configure_board_display(lv_display_t* display)
     std::memset(reinterpret_cast<void*>(framebuffer_address), 0, screen_width * screen_height * sizeof(std::uint16_t));
     lv_display_set_user_data(display, panel.get());
     lv_display_set_color_format(display, LV_COLOR_FORMAT_RGB565);
-    lv_display_set_buffers(display, panel->draw_buffer, nullptr, draw_bytes, LV_DISPLAY_RENDER_MODE_PARTIAL);
+    lv_display_set_buffers(display, panel->draw_buffer, panel->second_draw_buffer, draw_bytes, LV_DISPLAY_RENDER_MODE_PARTIAL);
     lv_display_set_flush_cb(display, flush);
     panel.release();
+    ESP_LOGI(tag, "800x480 virtual display ready, %u x %u-byte LVGL draw buffers in %s",
+             double_buffer ? 2u : 1u, unsigned(draw_bytes), detail::draw_buffer_memory_name);
     return ESP_OK;
+}
+
+esp_err_t configure_display_input(lv_display_t* display)
+{
+    if (!display) return ESP_ERR_INVALID_ARG;
+    auto* panel = static_cast<Panel*>(lv_display_get_user_data(display));
+    if (!panel) return ESP_ERR_INVALID_STATE;
+    if (panel->pointer) return ESP_OK;
+    if (!panel->uart_open) {
+        uart_config_t serial{};
+        serial.baud_rate = 115200;
+        serial.data_bits = UART_DATA_8_BITS;
+        serial.parity = UART_PARITY_DISABLE;
+        serial.stop_bits = UART_STOP_BITS_1;
+        serial.flow_ctrl = UART_HW_FLOWCTRL_DISABLE;
+        serial.source_clk = UART_SCLK_DEFAULT;
+        auto result = uart_param_config(pointer_uart, &serial);
+        if (result != ESP_OK) return result;
+        result = uart_driver_install(pointer_uart, 2048, 0, 0, nullptr, 0);
+        if (result != ESP_OK) return result;
+        panel->uart_open = true;
+    }
+    panel->pointer = lv_indev_create();
+    if (!panel->pointer) return ESP_ERR_NO_MEM;
+    lv_indev_set_type(panel->pointer, LV_INDEV_TYPE_POINTER);
+    lv_indev_set_display(panel->pointer, display);
+    lv_indev_set_user_data(panel->pointer, panel);
+    lv_indev_set_read_cb(panel->pointer, read_pointer);
+    return ESP_OK;
+}
+
+esp_err_t configure_board_display(lv_display_t* display)
+{
+    const auto result = configure_boot_display(display);
+    return result == ESP_OK ? configure_display_input(display) : result;
 }
 } // namespace espos::keyboard

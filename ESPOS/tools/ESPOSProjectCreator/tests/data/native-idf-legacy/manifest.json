@@ -1,0 +1,38 @@
+{
+  "description": "Historical inert fixture bytes used only for one-time native ESP-IDF migration tests. These are not maintained installers or exported build tools.",
+  "pre_removal_generator_sha256": "ed3fb4369892534ee02145d50b5cce2e70dcade580e0800e28f8a4cb70cf59aa",
+  "provenance": "platformio.ini from my_espos; ensure_yaml.py and P4 board JSON from the archived generated outputs recorded by native-idf-legacy-inventory; installer/lock/FAT bridge from the frozen source snapshot.",
+  "files": {
+    "platformio.ini": {
+      "sha256": "a8c2ffbaf765ed25504fab80a054d0ec12d084931186e96aab28d9735d471a21",
+      "fnv_lf": "9213d00b79574a71",
+      "fixture": "platformio.ini.fixture"
+    },
+    "tools/platformio/ensure_yaml.py": {
+      "sha256": "94bd8671069bd3e215161294231d68b6336d9825cfa91994640948fd7f70b8ac",
+      "fnv_lf": "50f15c8751402e29",
+      "fixture": "tools/platformio/ensure_yaml.py.fixture"
+    },
+    "boards/espos-crowpanel-p4.json": {
+      "sha256": "72c6e137be35b03c444f91330b80ba56603ec4cad2ee8a32e55978c35a90c51c",
+      "fnv_lf": "7b763c328823446c",
+      "fixture": "boards/espos-crowpanel-p4.json.fixture"
+    },
+    "tools/platformio/fat_image.py": {
+      "sha256": "ea65f66fb42545324ef4efef48ae30395212152a59a5e61857530a6e88d1986d",
+      "fnv_lf": "87b3f6eb1ce01b4a",
+      "fixture": "tools/platformio/fat_image.py.fixture"
+    },
+    "tools/setup_pioarduino.py": {
+      "sha256": "96b865f98c829afb50918719a338009c704b222fda45066ec07ed141d51c3a70",
+      "fnv_lf": "176c7afd8c8cec18",
+      "fixture": "tools/setup_pioarduino.py.fixture"
+    },
+    "pioarduino.lock.json": {
+      "sha256": "5b62c0e962eea0e94115c2d903a1358ecf32d02dabf976f4342f8721ac0a5a44",
+      "fnv_lf": "30738f2f05493e3f",
+      "fixture": "pioarduino.lock.json.fixture"
+    }
+  },
+  "catalog_recipe": "207 INI fingerprints enumerate the pre-removal stock 11 target aliases, minimal/full profiles, FAT off/on, supported LVGL off/on, and the Advance7 S3 preset; known release families include the official registry pins, the direct-URL fork pins before/after the compiler override fix and GCC-manifest comment, plus archived exact stock variants. Source snapshot SHA-256 is recorded above. CRLF is normalized only for legacy matching."
+}

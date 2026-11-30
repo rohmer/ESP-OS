@@ -1,4 +1,4 @@
-"""Resolve/install the pinned AdvancedKeyboard repository; never mirror sources."""
+"""Resolve/install the pinned AdvancedKeyboard repository; preserve local edits."""
 from __future__ import annotations
 import argparse
 import json
@@ -60,8 +60,11 @@ def runtime_files(dependency_root):
     result = []
     for prefix in ("src", "include", "cmake"):
         for folder, directories, files in os.walk(root / prefix):
-            directories[:] = [name for name in directories if name not in IGNORED]
+            directories[:] = [name for name in directories if name.casefold() not in IGNORED]
             for name in sorted(files):
+                # Submodule checkouts store Git state in a pointer file.
+                if name.casefold() == ".git":
+                    continue
                 path = Path(folder) / name
                 if not path.resolve().is_relative_to(root):
                     raise ValueError("Dependency source path escaped its checkout")
@@ -119,13 +122,54 @@ def git(root, *args):
     return process.stdout.strip()
 
 
-def check_checkout(root, lock):
+def check_repository(root):
     if Path(git(root, "rev-parse", "--show-toplevel")).resolve() != root.resolve():
         raise ValueError("Dependency is not its own repository; an ancestor repository is never used")
-    if git(root, "rev-parse", "HEAD") != lock["revision"]:
-        raise ValueError("AdvancedKeyboard checkout differs from its pinned revision")
+
+
+def check_clean(root):
     if git(root, "status", "--porcelain", "--untracked-files=all"):
-        raise ValueError("AdvancedKeyboard checkout has local edits; preserved without updating")
+        raise ValueError("AdvancedKeyboard checkout has local edits at " + str(root) +
+                         "; preserved without updating. Commit or move those edits before retrying --init")
+
+
+def check_checkout(root, lock):
+    check_repository(root)
+    actual = git(root, "rev-parse", "HEAD")
+    if actual != lock["revision"]:
+        raise ValueError("AdvancedKeyboard checkout differs from its pinned revision at " + str(root) +
+                         ": found " + actual + ", expected " + lock["revision"] +
+                         ". Run --init to update a clean project checkout")
+    check_clean(root)
+
+
+def ensure_revision_available(root, lock):
+    probe = subprocess.run(["git", "-C", str(root), "cat-file", "-e", lock["revision"] + "^{commit}"],
+                           capture_output=True, text=True)
+    if probe.returncode:
+        print("Fetching pinned AdvancedKeyboard revision " + lock["revision"] + "...", flush=True)
+        # Fetch the locked repository and exact commit, never an advancing branch.
+        git(root, "fetch", "--no-tags", "--no-recurse-submodules", lock["repository"], lock["revision"])
+        git(root, "cat-file", "-e", lock["revision"] + "^{commit}")
+
+
+def update_checkout(root, lock):
+    """Advance only the project's clean, correctly sourced checkout to its lock."""
+    check_repository(root)
+    check_clean(root)
+    actual = git(root, "rev-parse", "HEAD")
+    if actual == lock["revision"]:
+        return
+    if git(root, "config", "--get", "remote.origin.url") != lock["repository"]:
+        raise ValueError("AdvancedKeyboard origin differs from the locked repository at " + str(root) +
+                         "; preserved without updating")
+    ensure_revision_available(root, lock)
+    # Fetching may take time; recheck immediately before changing the worktree.
+    check_clean(root)
+    print("Updating clean AdvancedKeyboard checkout from " + actual + " to " + lock["revision"] + "...", flush=True)
+    # Detaching preserves any existing local branch. Never reset, clean or force.
+    git(root, "-c", "submodule.recurse=false", "checkout", "--detach", "--no-overwrite-ignore", lock["revision"])
+    check_checkout(root, lock)
 
 
 def main():
@@ -134,7 +178,7 @@ def main():
     parser.add_argument("--kind", choices=("creator", "espos"))
     parser.add_argument("--root", type=Path, help="explicit development checkout for read-only resolution")
     mode = parser.add_mutually_exclusive_group()
-    mode.add_argument("--init", action="store_true", help="clone the exact pinned dependency if missing")
+    mode.add_argument("--init", action="store_true", help="clone or update a clean project checkout to the exact pin")
     mode.add_argument("--check", action="store_true", help="verify exact revision and clean source")
     args = parser.parse_args()
     project = args.project_root.resolve()
@@ -159,8 +203,9 @@ def main():
             process = subprocess.run(["git", "clone", "--no-checkout", lock["repository"], str(destination)])
             if process.returncode:
                 raise ValueError("Could not clone AdvancedKeyboard; existing data was preserved")
+            ensure_revision_available(destination, lock)
             git(destination, "checkout", "--detach", lock["revision"])
-        check_checkout(destination, lock)
+        update_checkout(destination, lock)
         prepare_tool_resources(project, destination, kind)
     root = resolve_root(project, args.root or destination)
     if args.check:

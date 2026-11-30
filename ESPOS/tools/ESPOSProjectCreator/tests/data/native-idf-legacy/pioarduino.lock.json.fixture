@@ -1,0 +1,12 @@
+{
+  "format": 1,
+  "core": {
+    "repository": "https://github.com/pioarduino/platformio-core",
+    "revision": "a5bcc84ff743fb661cac56d4220b40e229d28466",
+    "version": "6.2.0.post1"
+  },
+  "platform": {
+    "version": "61.04.00",
+    "url": "https://github.com/pioarduino/platform-espressif32/releases/download/61.04.00/platform-espressif32.zip"
+  }
+}

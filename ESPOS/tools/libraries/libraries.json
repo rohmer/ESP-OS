@@ -1,0 +1,1541 @@
+{
+  "version": 1,
+  "owner": "rohmer",
+  "visibility": "public",
+  "repository_prefix": "ESP-OS-",
+  "source_root": "ESPOS",
+  "parent_repository": "https://github.com/rohmer/ESP-OS.git",
+  "path_base": "workspace_root",
+  "extraction_policy": {
+    "source_selection": "Use tracked files plus untracked files not ignored by Git, including current dirty contents. Preserve component internal files and bundled upstream snapshots. Never discard or reset existing changes.",
+    "extras_policy": "Copy each extra source to its repository-relative destination; do not remove the ESPOS integration copy. The package tool must rewrite repository-relative documentation, example and test references for standalone layout.",
+    "license_policy": "Preserve existing LICENSE, COPYING, NOTICE, copyright and provenance files byte-for-byte. NOASSERTION means an authored-code license is unspecified; do not create or infer a license.",
+    "exclude_globs": [
+      "**/.git/**",
+      "**/build*/**",
+      "**/managed_components/**",
+      "**/.creator/**",
+      "**/__pycache__/**",
+      "**/*.pyc",
+      "**/sdkconfig",
+      "**/sdkconfig.old",
+      "**/sdkconfig.p4",
+      "**/sdkconfig.p4.old",
+      "**/sdkconfig.stream",
+      "**/sdkconfig.stream.old"
+    ],
+    "preserve_examples": [
+      "**/sdkconfig.defaults",
+      "**/sdkconfig.*.defaults",
+      "**/fakes/sdkconfig.h",
+      "**/fake_idf/**"
+    ]
+  },
+  "integration_only": [
+    {
+      "path": "ESPOS/components/Configuration",
+      "reason": "Generated configuration and configured-driver integration."
+    },
+    {
+      "path": "ESPOS/components/ngram_trie",
+      "reason": "Build/benchmark adapter selecting the existing AdvancedKeyboard predictive core; the core already has its own submodule."
+    },
+    {
+      "path": "ESPOS/Keyboard",
+      "reason": "Board, display, touch, startup and keyboard BSP integration."
+    },
+    {
+      "path": "ESPOS/Keyboards",
+      "reason": "Application keyboard integration, if present; outside this extraction."
+    },
+    {
+      "path": "ESPOS/components/Drivers/CMakeLists.txt",
+      "reason": "Generated source selection and compatibility aggregator for driver submodules."
+    },
+    {
+      "path": "ESPOS/components/Drivers/Peripherals.h",
+      "reason": "Aggregate convenience include for the parent Drivers component."
+    },
+    {
+      "path": "ESPOS/components/Drivers/tests/CMakeLists.txt",
+      "reason": "Aggregate driver test dispatcher; individual fixture assets also travel as extras."
+    },
+    {
+      "path": "ESPOS/docs/peripheral-drivers.md",
+      "reason": "Cross-driver ESPOS integration catalog."
+    },
+    {
+      "path": "ESPOS/tests/peripherals",
+      "reason": "Actual aggregate Drivers component SDK/QEMU smoke tests."
+    },
+    {
+      "path": "ESPOS/main",
+      "reason": "Application startup, optional services, network policies and orchestration."
+    },
+    {
+      "path": "ESPOS/tests/startup",
+      "reason": "Managed ESPOS startup and cross-component integration."
+    },
+    {
+      "path": "ESPOS/tests/optional_services",
+      "reason": "Cross-component service/startup integration."
+    },
+    {
+      "path": "ESPOS/tests/python",
+      "reason": "ESPOS YAML, generated project, board and compatibility tests."
+    },
+    {
+      "path": "ESPOS/tools/LVGL_UI_Creator/Tools/NgramTrie.Reader",
+      "reason": "Desktop managed library belongs to the managed LVGL_UI_Creator source tree and also exists under AdvancedKeyboard/tools; outside the 44 embedded-library extraction. Do not modify or split the managed tree."
+    },
+    {
+      "path": "ESPOS/third_party/AdvancedKeyboard",
+      "reason": "Already a separate predictive-core submodule; retain its ownership and lifecycle."
+    }
+  ],
+  "validation_notes": [
+    "Existing native CMake fallbacks often assume ../grasp or sibling component checkouts. Support dependency targets or configurable dependency paths for isolated checkouts while retaining sibling compatibility in ESPOS.",
+    "Library tests intentionally reuse Grasp SDK fakes; test dependencies can exceed runtime dependency_ids.",
+    "Existing package contract scripts, examples and Markdown links contain ESPOS-relative paths and require layout adaptation.",
+    "Most firmware runners import ESPOS/tools/qemu/run.py. Expose an explicit integration root or portable runner rather than copying the emulator distribution into each library.",
+    "Firmware fixtures for cron, trace and SNTP currently rely on ESPOS's custom trace-aware third_party/freertos component.",
+    "Native/firmware test outputs are not source assets, even when present beneath a component directory."
+  ],
+  "libraries": [
+    {
+      "id": "amqp",
+      "display_name": "AMQP",
+      "repo": "ESP-OS-AMQP",
+      "path": "ESPOS/components/amqp",
+      "sdk_component_name": "amqp",
+      "dependency_ids": [
+        "grasp"
+      ],
+      "extras": [
+        {
+          "source": "ESPOS/docs/amqp.md",
+          "destination": "docs/amqp.md"
+        },
+        {
+          "source": "ESPOS/examples/amqp",
+          "destination": "examples"
+        }
+      ],
+      "license": {
+        "spdx": "MIT",
+        "notice_files": [
+          "LICENSE.md"
+        ],
+        "third_party": []
+      },
+      "integration_notes": []
+    },
+    {
+      "id": "app_state",
+      "display_name": "AppState",
+      "repo": "ESP-OS-AppState",
+      "path": "ESPOS/components/app_state",
+      "sdk_component_name": "app_state",
+      "dependency_ids": [
+        "grasp"
+      ],
+      "extras": [
+        {
+          "source": "ESPOS/docs/app-state.md",
+          "destination": "docs/app-state.md"
+        },
+        {
+          "source": "ESPOS/examples/app_state",
+          "destination": "examples"
+        },
+        {
+          "source": "ESPOS/tests/app_state",
+          "destination": "tests/native_external"
+        }
+      ],
+      "license": {
+        "spdx": "NOASSERTION",
+        "notice_files": [],
+        "third_party": []
+      },
+      "integration_notes": [
+        "LVGL bindings are optional. Standalone tests must accept an application-provided LVGL target instead of importing the Project Creator's Windows build."
+      ]
+    },
+    {
+      "id": "aspect",
+      "display_name": "Aspect",
+      "repo": "ESP-OS-Aspect",
+      "path": "ESPOS/components/aspect",
+      "sdk_component_name": "aspect",
+      "dependency_ids": [
+        "grasp"
+      ],
+      "extras": [
+        {
+          "source": "ESPOS/docs/aspect.md",
+          "destination": "docs/aspect.md"
+        },
+        {
+          "source": "ESPOS/examples/aspect",
+          "destination": "examples"
+        }
+      ],
+      "license": {
+        "spdx": "MIT",
+        "notice_files": [
+          "LICENSE.md"
+        ],
+        "third_party": [
+          {
+            "path": ".",
+            "spdx": "MIT",
+            "notice_files": [
+              "LICENSE.md"
+            ],
+            "provenance_files": [
+              "UPSTREAM.json"
+            ],
+            "note": "Adapted from ZekStack/phase; retain upstream copyright."
+          }
+        ]
+      },
+      "integration_notes": [
+        "Keep ESPOS startup graph and generated startup ownership tests in ESPOS. Native tests require the explicit deterministic FreeRTOS test port and Grasp's SDK fakes."
+      ]
+    },
+    {
+      "id": "coap",
+      "display_name": "CoAP",
+      "repo": "ESP-OS-CoAP",
+      "path": "ESPOS/components/coap",
+      "sdk_component_name": "coap",
+      "dependency_ids": [
+        "grasp"
+      ],
+      "extras": [
+        {
+          "source": "ESPOS/docs/coap.md",
+          "destination": "docs/coap.md"
+        },
+        {
+          "source": "ESPOS/examples/coap",
+          "destination": "examples"
+        }
+      ],
+      "license": {
+        "spdx": "MIT",
+        "notice_files": [
+          "LICENSE.md"
+        ],
+        "third_party": []
+      },
+      "integration_notes": []
+    },
+    {
+      "id": "cron_scheduler",
+      "display_name": "CronScheduler",
+      "repo": "ESP-OS-CronScheduler",
+      "path": "ESPOS/components/cron_scheduler",
+      "sdk_component_name": "cron_scheduler",
+      "dependency_ids": [],
+      "extras": [
+        {
+          "source": "ESPOS/docs/cron-scheduler.md",
+          "destination": "docs/cron-scheduler.md"
+        },
+        {
+          "source": "ESPOS/examples/cron",
+          "destination": "examples"
+        }
+      ],
+      "license": {
+        "spdx": "NOASSERTION",
+        "notice_files": [],
+        "third_party": []
+      },
+      "integration_notes": [
+        "Firmware fixtures currently use ESPOS's trace-aware third_party/freertos and espos_trace. Keep generated boot/startup integration checks in ESPOS; portable schedule/startup contract tests travel in the component."
+      ]
+    },
+    {
+      "id": "ddns",
+      "display_name": "DDNS",
+      "repo": "ESP-OS-DDNS",
+      "path": "ESPOS/components/ddns",
+      "sdk_component_name": "ddns",
+      "dependency_ids": [],
+      "extras": [
+        {
+          "source": "ESPOS/docs/ddns.md",
+          "destination": "docs/ddns.md"
+        },
+        {
+          "source": "ESPOS/examples/ddns",
+          "destination": "examples"
+        },
+        {
+          "source": "ESPOS/tests/ddns",
+          "destination": "tests/native_external"
+        }
+      ],
+      "license": {
+        "spdx": "NOASSERTION",
+        "notice_files": [],
+        "third_party": []
+      },
+      "integration_notes": []
+    },
+    {
+      "id": "dds",
+      "display_name": "DDS",
+      "repo": "ESP-OS-DDS",
+      "path": "ESPOS/components/dds",
+      "sdk_component_name": "dds",
+      "dependency_ids": [
+        "grasp"
+      ],
+      "extras": [
+        {
+          "source": "ESPOS/docs/dds.md",
+          "destination": "docs/dds.md"
+        },
+        {
+          "source": "ESPOS/examples/dds",
+          "destination": "examples"
+        }
+      ],
+      "license": {
+        "spdx": "MIT",
+        "notice_files": [
+          "LICENSE.md"
+        ],
+        "third_party": [
+          {
+            "path": "vendor/microcdr",
+            "spdx": "Apache-2.0",
+            "notice_files": [
+              "vendor/microcdr/LICENSE"
+            ],
+            "provenance_files": [
+              "UPSTREAM.json"
+            ]
+          },
+          {
+            "path": "vendor/microxrcedds_client",
+            "spdx": "Apache-2.0",
+            "notice_files": [
+              "vendor/microxrcedds_client/LICENSE"
+            ],
+            "provenance_files": [
+              "UPSTREAM.json"
+            ]
+          }
+        ]
+      },
+      "integration_notes": [
+        "Preserve both vendored Apache-2.0 provider snapshots and their notices; the facade retains its existing MIT license."
+      ]
+    },
+    {
+      "id": "diagnostics",
+      "display_name": "Diagnostics",
+      "repo": "ESP-OS-Diagnostics",
+      "path": "ESPOS/components/diagnostics",
+      "sdk_component_name": "diagnostics",
+      "dependency_ids": [],
+      "extras": [
+        {
+          "source": "ESPOS/docs/diagnostics.md",
+          "destination": "docs/diagnostics.md"
+        },
+        {
+          "source": "ESPOS/examples/diagnostics",
+          "destination": "examples"
+        },
+        {
+          "source": "ESPOS/tests/diagnostics",
+          "destination": "tests/native_external"
+        }
+      ],
+      "license": {
+        "spdx": "NOASSERTION",
+        "notice_files": [],
+        "third_party": []
+      },
+      "integration_notes": []
+    },
+    {
+      "id": "esphome_api",
+      "display_name": "ESPHomeAPI",
+      "repo": "ESP-OS-ESPHomeAPI",
+      "path": "ESPOS/components/esphome_api",
+      "sdk_component_name": "esphome_api",
+      "dependency_ids": [
+        "grasp"
+      ],
+      "extras": [
+        {
+          "source": "ESPOS/docs/esphome-api.md",
+          "destination": "docs/esphome-api.md"
+        },
+        {
+          "source": "ESPOS/examples/esphome_api",
+          "destination": "examples"
+        }
+      ],
+      "license": {
+        "spdx": "MIT",
+        "notice_files": [
+          "LICENSE.md"
+        ],
+        "third_party": [
+          {
+            "path": "protocol",
+            "spdx": "MIT",
+            "notice_files": [
+              "protocol/LICENSE.esphome"
+            ],
+            "provenance_files": [
+              "UPSTREAM.json"
+            ]
+          },
+          {
+            "path": "third_party/noise-c",
+            "spdx": "NOASSERTION",
+            "notice_files": [
+              "third_party/noise-c/LICENSE",
+              "third_party/noise-c/COPYING"
+            ],
+            "provenance_files": [
+              "third_party/noise-c/UPSTREAM.json"
+            ],
+            "note": "Preserve the complete upstream licensing notices; no relicensing is implied."
+          }
+        ]
+      },
+      "integration_notes": []
+    },
+    {
+      "id": "espos_trace",
+      "display_name": "Trace",
+      "repo": "ESP-OS-Trace",
+      "path": "ESPOS/components/espos_trace",
+      "sdk_component_name": "espos_trace",
+      "dependency_ids": [],
+      "extras": [
+        {
+          "source": "ESPOS/docs/tracing.md",
+          "destination": "docs/tracing.md"
+        }
+      ],
+      "license": {
+        "spdx": "NOASSERTION",
+        "notice_files": [],
+        "third_party": []
+      },
+      "integration_notes": [
+        "Keep the existing ESP-IDF external trace encoder, WHOLE_ARCHIVE setting, and app_main linker wrapper. Firmware fixtures currently depend on ESPOS's trace-aware third_party/freertos component."
+      ]
+    },
+    {
+      "id": "fat_filesystem",
+      "display_name": "FatFS",
+      "repo": "ESP-OS-FatFS",
+      "path": "ESPOS/components/fat_filesystem",
+      "sdk_component_name": "fat_filesystem",
+      "dependency_ids": [],
+      "extras": [
+        {
+          "source": "ESPOS/docs/fat-filesystem.md",
+          "destination": "docs/fat-filesystem.md"
+        },
+        {
+          "source": "ESPOS/examples/fat_filesystem",
+          "destination": "examples"
+        }
+      ],
+      "license": {
+        "spdx": "MIT",
+        "notice_files": [
+          "LICENSE.md"
+        ],
+        "third_party": []
+      },
+      "integration_notes": []
+    },
+    {
+      "id": "grasp",
+      "display_name": "Grasp",
+      "repo": "ESP-OS-Grasp",
+      "path": "ESPOS/components/grasp",
+      "sdk_component_name": "grasp",
+      "dependency_ids": [],
+      "extras": [
+        {
+          "source": "ESPOS/docs/memory-management.md",
+          "destination": "docs/memory-management.md"
+        },
+        {
+          "source": "ESPOS/examples/grasp",
+          "destination": "examples"
+        }
+      ],
+      "license": {
+        "spdx": "MIT",
+        "notice_files": [
+          "LICENSE.md"
+        ],
+        "third_party": [
+          {
+            "path": "third_party/nlohmann",
+            "spdx": "MIT",
+            "notice_files": [
+              "third_party/nlohmann/LICENSE.MIT"
+            ],
+            "provenance_files": [
+              "NLOHMANN_UPSTREAM.json"
+            ]
+          }
+        ]
+      },
+      "integration_notes": [
+        "Preserve the adapted upstream MIT license and UPSTREAM.json together with the bundled nlohmann JSON license and provenance."
+      ]
+    },
+    {
+      "id": "http_service",
+      "display_name": "HTTP",
+      "repo": "ESP-OS-HTTP",
+      "path": "ESPOS/components/http_service",
+      "sdk_component_name": "http_service",
+      "dependency_ids": [
+        "grasp"
+      ],
+      "extras": [
+        {
+          "source": "ESPOS/docs/http-service.md",
+          "destination": "docs/http-service.md"
+        },
+        {
+          "source": "ESPOS/examples/http_service",
+          "destination": "examples"
+        },
+        {
+          "source": "ESPOS/tests/http_service",
+          "destination": "tests/native_external"
+        }
+      ],
+      "license": {
+        "spdx": "NOASSERTION",
+        "notice_files": [],
+        "third_party": []
+      },
+      "integration_notes": [
+        "The external firmware fixture is shared by HTTP, MQTT, MQTTAgent, MQTTOutbox and mDNS. Keep aggregate startup/configuration assertions in ESPOS; preserve fixture source without claiming it is HTTP-only."
+      ]
+    },
+    {
+      "id": "lovyangfx",
+      "display_name": "LovyanGFX",
+      "repo": "ESP-OS-LovyanGFX",
+      "path": "ESPOS/components/lovyangfx",
+      "sdk_component_name": "lovyangfx",
+      "dependency_ids": [],
+      "extras": [],
+      "license": {
+        "spdx": "NOASSERTION",
+        "notice_files": [],
+        "third_party": [
+          {
+            "path": "upstream",
+            "spdx": "NOASSERTION",
+            "notice_files": [
+              "upstream/license.txt"
+            ],
+            "provenance_files": [
+              "UPSTREAM.json"
+            ],
+            "note": "Multiple original library, font and utility notices; preserve all bundled copyright/license files."
+          }
+        ]
+      },
+      "integration_notes": [
+        "This is a native RGB rendering port around the pinned LovyanGFX snapshot, not a full upstream board-autodetection distribution. Keep board wiring/display adapters in ESPOS/Keyboard and preserve all upstream font/utility notices."
+      ]
+    },
+    {
+      "id": "lwm2m",
+      "display_name": "LwM2M",
+      "repo": "ESP-OS-LwM2M",
+      "path": "ESPOS/components/lwm2m",
+      "sdk_component_name": "lwm2m",
+      "dependency_ids": [
+        "grasp"
+      ],
+      "extras": [
+        {
+          "source": "ESPOS/docs/lwm2m.md",
+          "destination": "docs/lwm2m.md"
+        },
+        {
+          "source": "ESPOS/docs/lwm2m-security.md",
+          "destination": "docs/lwm2m-security.md"
+        },
+        {
+          "source": "ESPOS/examples/lwm2m",
+          "destination": "examples"
+        }
+      ],
+      "license": {
+        "spdx": "MIT",
+        "notice_files": [
+          "LICENSE.md"
+        ],
+        "third_party": [
+          {
+            "path": "vendor/wakaama",
+            "spdx": "EPL-2.0 OR BSD-3-Clause",
+            "selected_spdx": "BSD-3-Clause",
+            "notice_files": [
+              "vendor/wakaama/LICENSE.BSD-3-Clause",
+              "vendor/wakaama/LICENSE.EPL-2",
+              "vendor/wakaama/NOTICE.md",
+              "vendor/wakaama/coap/er-coap-13/LICENSE"
+            ],
+            "provenance_files": [
+              "UPSTREAM.json"
+            ]
+          },
+          {
+            "path": "vendor/mbedtls",
+            "spdx": "Apache-2.0 OR GPL-2.0-or-later",
+            "selected_spdx": "Apache-2.0",
+            "notice_files": [
+              "vendor/mbedtls/LICENSE",
+              "vendor/mbedtls/framework/LICENSE"
+            ],
+            "provenance_files": [
+              "TLS_UPSTREAM.json"
+            ]
+          }
+        ]
+      },
+      "integration_notes": [
+        "Preserve all Wakaama, Erbium and Mbed TLS licenses/notices. Existing integration selects Wakaama BSD-3-Clause and Mbed TLS Apache-2.0; preserve alternative license texts too."
+      ]
+    },
+    {
+      "id": "mdns_service",
+      "display_name": "mDNS",
+      "repo": "ESP-OS-mDNS",
+      "path": "ESPOS/components/mdns_service",
+      "sdk_component_name": "mdns_service",
+      "dependency_ids": [
+        "grasp"
+      ],
+      "extras": [
+        {
+          "source": "ESPOS/docs/mdns.md",
+          "destination": "docs/mdns.md"
+        },
+        {
+          "source": "ESPOS/examples/mdns_service",
+          "destination": "examples"
+        },
+        {
+          "source": "ESPOS/tests/mdns_service",
+          "destination": "tests/native_external"
+        }
+      ],
+      "license": {
+        "spdx": "NOASSERTION",
+        "notice_files": [],
+        "third_party": [
+          {
+            "path": "vendor/mdns",
+            "spdx": "Apache-2.0",
+            "notice_files": [
+              "vendor/mdns/LICENSE"
+            ],
+            "provenance_files": [
+              "vendor/UPSTREAM.json"
+            ]
+          }
+        ]
+      },
+      "integration_notes": [
+        "Include vendor/mdns and its upstream notices/provenance. ESP-IDF fixture setup must expose vendor/mdns as the separate mdns SDK component."
+      ]
+    },
+    {
+      "id": "mqtt",
+      "display_name": "MQTT",
+      "repo": "ESP-OS-MQTT",
+      "path": "ESPOS/components/mqtt",
+      "sdk_component_name": "mqtt",
+      "dependency_ids": [
+        "grasp"
+      ],
+      "extras": [
+        {
+          "source": "ESPOS/docs/mqtt.md",
+          "destination": "docs/mqtt.md"
+        },
+        {
+          "source": "ESPOS/examples/mqtt",
+          "destination": "examples"
+        },
+        {
+          "source": "ESPOS/tests/mqtt",
+          "destination": "tests/native_external"
+        }
+      ],
+      "license": {
+        "spdx": "NOASSERTION",
+        "notice_files": [],
+        "third_party": [
+          {
+            "path": "vendor/coreMQTT",
+            "spdx": "MIT",
+            "notice_files": [
+              "vendor/coreMQTT/LICENSE"
+            ],
+            "provenance_files": [
+              "vendor/coreMQTT/UPSTREAM.json"
+            ]
+          }
+        ]
+      },
+      "integration_notes": [
+        "Keep vendor/coreMQTT unchanged, including its original LICENSE and UPSTREAM.json. Keep legacy FreeRTOS coreMQTT/coreMQTTAgent compatibility wrappers under third_party/freertos_libraries in ESPOS."
+      ]
+    },
+    {
+      "id": "mqtt_agent",
+      "display_name": "MQTTAgent",
+      "repo": "ESP-OS-MQTTAgent",
+      "path": "ESPOS/components/mqtt_agent",
+      "sdk_component_name": "mqtt_agent",
+      "dependency_ids": [
+        "mqtt",
+        "grasp",
+        "task_scheduler"
+      ],
+      "extras": [
+        {
+          "source": "ESPOS/docs/mqtt-agent.md",
+          "destination": "docs/mqtt-agent.md"
+        },
+        {
+          "source": "ESPOS/examples/mqtt_agent",
+          "destination": "examples"
+        },
+        {
+          "source": "ESPOS/tests/mqtt_agent",
+          "destination": "tests/native_external"
+        }
+      ],
+      "license": {
+        "spdx": "NOASSERTION",
+        "notice_files": [],
+        "third_party": []
+      },
+      "integration_notes": [
+        "ESP-IDF builds use TaskScheduler; native builds use Threads. Keep generated MQTT startup and network policy tests in ESPOS."
+      ]
+    },
+    {
+      "id": "mqtt_outbox",
+      "display_name": "MQTTOutbox",
+      "repo": "ESP-OS-MQTTOutbox",
+      "path": "ESPOS/components/mqtt_outbox",
+      "sdk_component_name": "mqtt_outbox",
+      "dependency_ids": [
+        "mqtt_agent",
+        "grasp"
+      ],
+      "extras": [
+        {
+          "source": "ESPOS/docs/mqtt-outbox.md",
+          "destination": "docs/mqtt-outbox.md"
+        },
+        {
+          "source": "ESPOS/examples/mqtt_outbox",
+          "destination": "examples"
+        },
+        {
+          "source": "ESPOS/tests/mqtt_outbox",
+          "destination": "tests/native_external"
+        }
+      ],
+      "license": {
+        "spdx": "NOASSERTION",
+        "notice_files": [],
+        "third_party": []
+      },
+      "integration_notes": [
+        "The filesystem journal uses application-selected storage. ESPOS FAT mounting and managed MQTT startup remain parent-project integration."
+      ]
+    },
+    {
+      "id": "ota_manager",
+      "display_name": "OTA",
+      "repo": "ESP-OS-OTA",
+      "path": "ESPOS/components/ota_manager",
+      "sdk_component_name": "ota_manager",
+      "dependency_ids": [],
+      "extras": [
+        {
+          "source": "ESPOS/docs/ota-manager.md",
+          "destination": "docs/ota-manager.md"
+        },
+        {
+          "source": "ESPOS/examples/ota_manager",
+          "destination": "examples"
+        },
+        {
+          "source": "ESPOS/tests/ota_manager",
+          "destination": "tests/native_external"
+        }
+      ],
+      "license": {
+        "spdx": "NOASSERTION",
+        "notice_files": [],
+        "third_party": []
+      },
+      "integration_notes": [
+        "Preserve the external native policy tests. The external SDK fixture also checks ESPOS OTA/startup/LVGL integration; retain those aggregate checks in ESPOS."
+      ]
+    },
+    {
+      "id": "p4_framebuffer",
+      "display_name": "P4Framebuffer",
+      "repo": "ESP-OS-P4Framebuffer",
+      "path": "ESPOS/components/p4_framebuffer",
+      "sdk_component_name": "p4_framebuffer",
+      "dependency_ids": [],
+      "extras": [
+        {
+          "source": "ESPOS/docs/p4-framebuffer.md",
+          "destination": "docs/p4-framebuffer.md"
+        },
+        {
+          "source": "ESPOS/tests/p4_framebuffer",
+          "destination": "tests/native_external"
+        }
+      ],
+      "license": {
+        "spdx": "Apache-2.0",
+        "notice_files": [
+          "LICENSE"
+        ],
+        "third_party": [
+          {
+            "path": ".",
+            "spdx": "Apache-2.0",
+            "notice_files": [
+              "LICENSE"
+            ],
+            "provenance_files": [
+              "UPSTREAM.json"
+            ],
+            "note": "Derivative of Espressif ESP-IDF 6.1.1 DPI driver; retain source copyright notices."
+          }
+        ]
+      },
+      "integration_notes": [
+        "Keep Apache-2.0 upstream notices, UPSTREAM.json, private ABI hash guard and linker fragment. This component is pinned to ESP-IDF 6.1.1 and ESP32-P4. External tests also exercise ESPOS/Keyboard/include/espos_keyboard/detail/DpiFramebuffer.h and Grasp fakes; retain those board integration checks in ESPOS."
+      ]
+    },
+    {
+      "id": "runtime_settings",
+      "display_name": "RuntimeSettings",
+      "repo": "ESP-OS-RuntimeSettings",
+      "path": "ESPOS/components/runtime_settings",
+      "sdk_component_name": "runtime_settings",
+      "dependency_ids": [],
+      "extras": [
+        {
+          "source": "ESPOS/docs/runtime-settings.md",
+          "destination": "docs/runtime-settings.md"
+        },
+        {
+          "source": "ESPOS/examples/runtime_settings",
+          "destination": "examples"
+        },
+        {
+          "source": "ESPOS/tests/runtime_settings",
+          "destination": "tests/native_external"
+        }
+      ],
+      "license": {
+        "spdx": "NOASSERTION",
+        "notice_files": [],
+        "third_party": []
+      },
+      "integration_notes": []
+    },
+    {
+      "id": "sntp",
+      "display_name": "SNTP",
+      "repo": "ESP-OS-SNTP",
+      "path": "ESPOS/components/sntp",
+      "sdk_component_name": "sntp",
+      "dependency_ids": [
+        "task_scheduler",
+        "cron_scheduler"
+      ],
+      "extras": [
+        {
+          "source": "ESPOS/docs/sntp.md",
+          "destination": "docs/sntp.md"
+        },
+        {
+          "source": "ESPOS/examples/sntp",
+          "destination": "examples"
+        }
+      ],
+      "license": {
+        "spdx": "NOASSERTION",
+        "notice_files": [],
+        "third_party": []
+      },
+      "integration_notes": [
+        "Native tests and examples are portable assets. The firmware runner imports ESPOS startup locking/configuration/QEMU utilities and validates managed startup, so those checks remain ESPOS integration."
+      ]
+    },
+    {
+      "id": "task_scheduler",
+      "display_name": "TaskScheduler",
+      "repo": "ESP-OS-TaskScheduler",
+      "path": "ESPOS/components/task_scheduler",
+      "sdk_component_name": "task_scheduler",
+      "dependency_ids": [],
+      "extras": [],
+      "license": {
+        "spdx": "NOASSERTION",
+        "notice_files": [],
+        "third_party": []
+      },
+      "integration_notes": [
+        "TaskScheduler manages native FreeRTOS tasks; its complete public usage guide already lives in the component README. ESPOS keyboard/benchmark startup tests remain parent integration."
+      ]
+    },
+    {
+      "id": "upnp",
+      "display_name": "UPnP",
+      "repo": "ESP-OS-UPnP",
+      "path": "ESPOS/components/upnp",
+      "sdk_component_name": "upnp",
+      "dependency_ids": [
+        "grasp"
+      ],
+      "extras": [
+        {
+          "source": "ESPOS/docs/upnp.md",
+          "destination": "docs/upnp.md"
+        },
+        {
+          "source": "ESPOS/examples/upnp",
+          "destination": "examples"
+        },
+        {
+          "source": "ESPOS/tests/upnp",
+          "destination": "tests/native_external"
+        }
+      ],
+      "license": {
+        "spdx": "NOASSERTION",
+        "notice_files": [],
+        "third_party": []
+      },
+      "integration_notes": [
+        "The ESP-IDF HTTP callback adapter requires Grasp; preserve this dependency even though native socket-only builds do not link it."
+      ]
+    },
+    {
+      "id": "vault",
+      "display_name": "Vault",
+      "repo": "ESP-OS-Vault",
+      "path": "ESPOS/components/vault",
+      "sdk_component_name": "vault",
+      "dependency_ids": [
+        "grasp"
+      ],
+      "extras": [
+        {
+          "source": "ESPOS/docs/vault.md",
+          "destination": "docs/vault.md"
+        },
+        {
+          "source": "ESPOS/examples/vault",
+          "destination": "examples"
+        }
+      ],
+      "license": {
+        "spdx": "MIT",
+        "notice_files": [
+          "LICENSE.md"
+        ],
+        "third_party": [
+          {
+            "path": ".",
+            "spdx": "MIT",
+            "notice_files": [
+              "LICENSE.md"
+            ],
+            "provenance_files": [
+              "UPSTREAM.json"
+            ],
+            "note": "Adapted from ZekStack/knot; retain upstream copyright."
+          }
+        ]
+      },
+      "integration_notes": []
+    },
+    {
+      "id": "websocket",
+      "display_name": "WebSocket",
+      "repo": "ESP-OS-WebSocket",
+      "path": "ESPOS/components/websocket",
+      "sdk_component_name": "websocket",
+      "dependency_ids": [
+        "grasp"
+      ],
+      "extras": [
+        {
+          "source": "ESPOS/docs/websocket.md",
+          "destination": "docs/websocket.md"
+        },
+        {
+          "source": "ESPOS/docs/websocket-server.md",
+          "destination": "docs/websocket-server.md"
+        },
+        {
+          "source": "ESPOS/examples/websocket",
+          "destination": "examples"
+        }
+      ],
+      "license": {
+        "spdx": "MIT",
+        "notice_files": [
+          "LICENSE.md"
+        ],
+        "third_party": []
+      },
+      "integration_notes": []
+    },
+    {
+      "id": "driver_adc",
+      "display_name": "ADC",
+      "repo": "ESP-OS-ADC",
+      "path": "ESPOS/components/Drivers/ADC/AdcDriver",
+      "sdk_component_name": "espos_driver_adc",
+      "dependency_ids": [],
+      "sdk_requires": [
+        "esp_adc"
+      ],
+      "extras": [
+        {
+          "source": "ESPOS/components/Drivers/ADC/README.md",
+          "destination": "README.md"
+        },
+        {
+          "source": "ESPOS/examples/adc_dac",
+          "destination": "examples"
+        },
+        {
+          "source": "ESPOS/components/Drivers/tests/adc_dac",
+          "destination": "tests/native_external/adc_dac"
+        }
+      ],
+      "license": {
+        "spdx": "NOASSERTION",
+        "notice_files": [],
+        "third_party": []
+      },
+      "integration_notes": [
+        "Keep the ESPOS Drivers CMake aggregator, Peripherals.h, docs/peripheral-drivers.md and tests/peripherals in ESPOS; preserve the existing public include path through the parent component.",
+        "The adc_dac example and deterministic native fixture exercise both ADC and DAC. Preserve the complete fixture and provide the other driver as a test dependency."
+      ],
+      "test_dependency_ids": [
+        "driver_dac"
+      ]
+    },
+    {
+      "id": "driver_dac",
+      "display_name": "DAC",
+      "repo": "ESP-OS-DAC",
+      "path": "ESPOS/components/Drivers/DAC/DacDriver",
+      "sdk_component_name": "espos_driver_dac",
+      "dependency_ids": [],
+      "sdk_requires": [
+        "esp_driver_dac"
+      ],
+      "extras": [
+        {
+          "source": "ESPOS/components/Drivers/DAC/README.md",
+          "destination": "README.md"
+        },
+        {
+          "source": "ESPOS/examples/adc_dac",
+          "destination": "examples"
+        },
+        {
+          "source": "ESPOS/components/Drivers/tests/adc_dac",
+          "destination": "tests/native_external/adc_dac"
+        }
+      ],
+      "license": {
+        "spdx": "NOASSERTION",
+        "notice_files": [],
+        "third_party": []
+      },
+      "integration_notes": [
+        "Keep the ESPOS Drivers CMake aggregator, Peripherals.h, docs/peripheral-drivers.md and tests/peripherals in ESPOS; preserve the existing public include path through the parent component.",
+        "The adc_dac example and deterministic native fixture exercise both ADC and DAC. Preserve the complete fixture and provide the other driver as a test dependency."
+      ],
+      "test_dependency_ids": [
+        "driver_adc"
+      ]
+    },
+    {
+      "id": "driver_gpio",
+      "display_name": "GPIO",
+      "repo": "ESP-OS-GPIO",
+      "path": "ESPOS/components/Drivers/GPIO/GpioDriver",
+      "sdk_component_name": "espos_driver_gpio",
+      "dependency_ids": [],
+      "sdk_requires": [
+        "esp_driver_gpio",
+        "freertos"
+      ],
+      "extras": [
+        {
+          "source": "ESPOS/components/Drivers/GPIO/README.md",
+          "destination": "README.md"
+        },
+        {
+          "source": "ESPOS/examples/gpio_ledc",
+          "destination": "examples"
+        },
+        {
+          "source": "ESPOS/components/Drivers/tests/gpio_ledc",
+          "destination": "tests/native_external/gpio_ledc"
+        }
+      ],
+      "license": {
+        "spdx": "NOASSERTION",
+        "notice_files": [],
+        "third_party": []
+      },
+      "integration_notes": [
+        "Keep the ESPOS Drivers CMake aggregator, Peripherals.h, docs/peripheral-drivers.md and tests/peripherals in ESPOS; preserve the existing public include path through the parent component.",
+        "The gpio_ledc fixture and example exercise both libraries. GPIO owns the one shared pin registry; LEDC must link that implementation rather than compile or duplicate it."
+      ],
+      "test_dependency_ids": [
+        "driver_ledc"
+      ]
+    },
+    {
+      "id": "driver_gptimer",
+      "display_name": "GPTimer",
+      "repo": "ESP-OS-GPTimer",
+      "path": "ESPOS/components/Drivers/GPTimer/GpTimerDriver",
+      "sdk_component_name": "espos_driver_gptimer",
+      "dependency_ids": [],
+      "sdk_requires": [
+        "esp_driver_gptimer"
+      ],
+      "extras": [
+        {
+          "source": "ESPOS/components/Drivers/GPTimer/README.md",
+          "destination": "README.md"
+        },
+        {
+          "source": "ESPOS/examples/gptimer",
+          "destination": "examples"
+        },
+        {
+          "source": "ESPOS/components/Drivers/tests/gptimer",
+          "destination": "tests/native_external/gptimer"
+        }
+      ],
+      "license": {
+        "spdx": "NOASSERTION",
+        "notice_files": [],
+        "third_party": []
+      },
+      "integration_notes": [
+        "Keep the ESPOS Drivers CMake aggregator, Peripherals.h, docs/peripheral-drivers.md and tests/peripherals in ESPOS; preserve the existing public include path through the parent component."
+      ]
+    },
+    {
+      "id": "driver_bme680",
+      "display_name": "BME680",
+      "repo": "ESP-OS-BME680",
+      "path": "ESPOS/components/Drivers/I2C/Bme680Driver",
+      "sdk_component_name": "espos_driver_bme680",
+      "dependency_ids": [
+        "driver_i2c"
+      ],
+      "sdk_requires": [
+        "esp_rom",
+        "freertos"
+      ],
+      "extras": [],
+      "license": {
+        "spdx": "NOASSERTION",
+        "notice_files": [],
+        "third_party": []
+      },
+      "integration_notes": [
+        "Keep the ESPOS Drivers CMake aggregator, Peripherals.h, docs/peripheral-drivers.md and tests/peripherals in ESPOS; preserve the existing public include path through the parent component."
+      ],
+      "upstream_dependencies": [
+        {
+          "name": "Bosch BME68x SensorAPI",
+          "url": "https://codeload.github.com/boschsensortec/BME68x_SensorAPI/zip/refs/tags/v4.4.8",
+          "sha256": "2a95115e61407422e85a59bf574c65d7339138620bf2cf8594a2ecdf2b352fae",
+          "version": "v4.4.8",
+          "note": "Transfer the pinned FetchContent definition currently in Drivers/CMakeLists.txt and retain upstream notices. Set BME68X_INTF_RET_TYPE=int consistently for adapter and provider."
+        }
+      ]
+    },
+    {
+      "id": "driver_i2c",
+      "display_name": "I2C",
+      "repo": "ESP-OS-I2C",
+      "path": "ESPOS/components/Drivers/I2C/I2cDriver",
+      "sdk_component_name": "espos_driver_i2c",
+      "dependency_ids": [
+        "driver_core"
+      ],
+      "sdk_requires": [
+        "esp_driver_i2c"
+      ],
+      "extras": [],
+      "license": {
+        "spdx": "NOASSERTION",
+        "notice_files": [],
+        "third_party": []
+      },
+      "integration_notes": [
+        "Keep the ESPOS Drivers CMake aggregator, Peripherals.h, docs/peripheral-drivers.md and tests/peripherals in ESPOS; preserve the existing public include path through the parent component."
+      ]
+    },
+    {
+      "id": "driver_sht4x",
+      "display_name": "SHT4x",
+      "repo": "ESP-OS-SHT4x",
+      "path": "ESPOS/components/Drivers/I2C/Sht4xDriver",
+      "sdk_component_name": "espos_driver_sht4x",
+      "dependency_ids": [
+        "driver_i2c"
+      ],
+      "sdk_requires": [
+        "esp_rom",
+        "freertos"
+      ],
+      "extras": [],
+      "license": {
+        "spdx": "NOASSERTION",
+        "notice_files": [],
+        "third_party": []
+      },
+      "integration_notes": [
+        "Keep the ESPOS Drivers CMake aggregator, Peripherals.h, docs/peripheral-drivers.md and tests/peripherals in ESPOS; preserve the existing public include path through the parent component."
+      ]
+    },
+    {
+      "id": "driver_sparkfun_gnss",
+      "display_name": "SparkFunGNSS",
+      "repo": "ESP-OS-SparkFunGNSS",
+      "path": "ESPOS/components/Drivers/I2C/SparkFunGnssDriver",
+      "sdk_component_name": "espos_driver_sparkfun_gnss",
+      "dependency_ids": [
+        "driver_i2c"
+      ],
+      "sdk_requires": [
+        "esp_driver_i2c",
+        "esp_driver_gpio",
+        "esp_driver_spi",
+        "esp_driver_uart"
+      ],
+      "extras": [],
+      "license": {
+        "spdx": "NOASSERTION",
+        "notice_files": [],
+        "third_party": []
+      },
+      "integration_notes": [
+        "Keep the ESPOS Drivers CMake aggregator, Peripherals.h, docs/peripheral-drivers.md and tests/peripherals in ESPOS; preserve the existing public include path through the parent component."
+      ],
+      "upstream_dependencies": [
+        {
+          "name": "SparkFun u-blox GNSS v4",
+          "url": "https://codeload.github.com/sparkfun/SparkFun_u-blox_GNSS_v4/zip/refs/tags/v4.1.1",
+          "sha256": "dc16d82cf251ce6d4ef8b330f5b3668dbb0ad6fa2a46293058daceae89d574d9",
+          "version": "v4.1.1",
+          "note": "Transfer pinned FetchContent and provider sources currently selected in Drivers/CMakeLists.txt; retain upstream notices."
+        }
+      ]
+    },
+    {
+      "id": "driver_i2s",
+      "display_name": "I2S",
+      "repo": "ESP-OS-I2S",
+      "path": "ESPOS/components/Drivers/I2S/I2sDriver",
+      "sdk_component_name": "espos_driver_i2s",
+      "dependency_ids": [
+        "driver_core"
+      ],
+      "sdk_requires": [
+        "esp_driver_i2s"
+      ],
+      "extras": [],
+      "license": {
+        "spdx": "NOASSERTION",
+        "notice_files": [],
+        "third_party": []
+      },
+      "integration_notes": [
+        "Keep the ESPOS Drivers CMake aggregator, Peripherals.h, docs/peripheral-drivers.md and tests/peripherals in ESPOS; preserve the existing public include path through the parent component."
+      ]
+    },
+    {
+      "id": "driver_ledc",
+      "display_name": "LEDC",
+      "repo": "ESP-OS-LEDC",
+      "path": "ESPOS/components/Drivers/LEDC/LedcDriver",
+      "sdk_component_name": "espos_driver_ledc",
+      "dependency_ids": [
+        "driver_gpio"
+      ],
+      "sdk_requires": [
+        "esp_driver_ledc",
+        "esp_driver_gpio",
+        "freertos"
+      ],
+      "extras": [
+        {
+          "source": "ESPOS/components/Drivers/LEDC/README.md",
+          "destination": "README.md"
+        },
+        {
+          "source": "ESPOS/examples/gpio_ledc",
+          "destination": "examples"
+        },
+        {
+          "source": "ESPOS/components/Drivers/tests/gpio_ledc",
+          "destination": "tests/native_external/gpio_ledc"
+        }
+      ],
+      "license": {
+        "spdx": "NOASSERTION",
+        "notice_files": [],
+        "third_party": []
+      },
+      "integration_notes": [
+        "Keep the ESPOS Drivers CMake aggregator, Peripherals.h, docs/peripheral-drivers.md and tests/peripherals in ESPOS; preserve the existing public include path through the parent component.",
+        "The gpio_ledc fixture and example exercise both libraries. GPIO owns the one shared pin registry; LEDC must link that implementation rather than compile or duplicate it."
+      ],
+      "test_dependency_ids": [
+        "driver_gpio"
+      ]
+    },
+    {
+      "id": "driver_pcnt",
+      "display_name": "PCNT",
+      "repo": "ESP-OS-PCNT",
+      "path": "ESPOS/components/Drivers/PCNT/PcntDriver",
+      "sdk_component_name": "espos_driver_pcnt",
+      "dependency_ids": [],
+      "sdk_requires": [
+        "esp_driver_pcnt"
+      ],
+      "extras": [
+        {
+          "source": "ESPOS/components/Drivers/PCNT/README.md",
+          "destination": "README.md"
+        },
+        {
+          "source": "ESPOS/examples/pcnt",
+          "destination": "examples"
+        },
+        {
+          "source": "ESPOS/components/Drivers/tests/pcnt",
+          "destination": "tests/native_external/pcnt"
+        }
+      ],
+      "license": {
+        "spdx": "NOASSERTION",
+        "notice_files": [],
+        "third_party": []
+      },
+      "integration_notes": [
+        "Keep the ESPOS Drivers CMake aggregator, Peripherals.h, docs/peripheral-drivers.md and tests/peripherals in ESPOS; preserve the existing public include path through the parent component."
+      ]
+    },
+    {
+      "id": "driver_rmt",
+      "display_name": "RMT",
+      "repo": "ESP-OS-RMT",
+      "path": "ESPOS/components/Drivers/RMT/RmtDriver",
+      "sdk_component_name": "espos_driver_rmt",
+      "dependency_ids": [],
+      "sdk_requires": [
+        "esp_driver_rmt",
+        "esp_driver_gpio",
+        "freertos"
+      ],
+      "extras": [
+        {
+          "source": "ESPOS/components/Drivers/RMT/README.md",
+          "destination": "README.md"
+        },
+        {
+          "source": "ESPOS/examples/rmt",
+          "destination": "examples"
+        },
+        {
+          "source": "ESPOS/components/Drivers/tests/rmt",
+          "destination": "tests/native_external/rmt"
+        }
+      ],
+      "license": {
+        "spdx": "NOASSERTION",
+        "notice_files": [],
+        "third_party": []
+      },
+      "integration_notes": [
+        "Keep the ESPOS Drivers CMake aggregator, Peripherals.h, docs/peripheral-drivers.md and tests/peripherals in ESPOS; preserve the existing public include path through the parent component."
+      ]
+    },
+    {
+      "id": "driver_spi",
+      "display_name": "SPI",
+      "repo": "ESP-OS-SPI",
+      "path": "ESPOS/components/Drivers/SPI/SpiDriver",
+      "sdk_component_name": "espos_driver_spi",
+      "dependency_ids": [
+        "driver_core"
+      ],
+      "sdk_requires": [
+        "esp_driver_spi"
+      ],
+      "extras": [],
+      "license": {
+        "spdx": "NOASSERTION",
+        "notice_files": [],
+        "third_party": []
+      },
+      "integration_notes": [
+        "Keep the ESPOS Drivers CMake aggregator, Peripherals.h, docs/peripheral-drivers.md and tests/peripherals in ESPOS; preserve the existing public include path through the parent component."
+      ]
+    },
+    {
+      "id": "driver_twai_controller",
+      "display_name": "TWAIController",
+      "repo": "ESP-OS-TWAIController",
+      "path": "ESPOS/components/Drivers/TWAI/TwaiController",
+      "sdk_component_name": "espos_driver_twai_controller",
+      "dependency_ids": [],
+      "sdk_requires": [
+        "esp_driver_twai",
+        "esp_driver_gpio",
+        "freertos"
+      ],
+      "extras": [
+        {
+          "source": "ESPOS/examples/twai",
+          "destination": "examples"
+        },
+        {
+          "source": "ESPOS/components/Drivers/tests/twai",
+          "destination": "tests/native_external/twai"
+        }
+      ],
+      "license": {
+        "spdx": "NOASSERTION",
+        "notice_files": [],
+        "third_party": []
+      },
+      "integration_notes": [
+        "Keep the ESPOS Drivers CMake aggregator, Peripherals.h, docs/peripheral-drivers.md and tests/peripherals in ESPOS; preserve the existing public include path through the parent component."
+      ]
+    },
+    {
+      "id": "driver_twai",
+      "display_name": "TWAI",
+      "repo": "ESP-OS-TWAI",
+      "path": "ESPOS/components/Drivers/TWAI/TwaiDriver",
+      "sdk_component_name": "espos_driver_twai",
+      "dependency_ids": [
+        "driver_core"
+      ],
+      "sdk_requires": [
+        "esp_driver_twai"
+      ],
+      "extras": [],
+      "license": {
+        "spdx": "NOASSERTION",
+        "notice_files": [],
+        "third_party": []
+      },
+      "integration_notes": [
+        "Keep the ESPOS Drivers CMake aggregator, Peripherals.h, docs/peripheral-drivers.md and tests/peripherals in ESPOS; preserve the existing public include path through the parent component."
+      ]
+    },
+    {
+      "id": "driver_uart",
+      "display_name": "UART",
+      "repo": "ESP-OS-UART",
+      "path": "ESPOS/components/Drivers/UART/UartDriver",
+      "sdk_component_name": "espos_driver_uart",
+      "dependency_ids": [
+        "driver_core"
+      ],
+      "sdk_requires": [
+        "esp_driver_uart"
+      ],
+      "extras": [],
+      "license": {
+        "spdx": "NOASSERTION",
+        "notice_files": [],
+        "third_party": []
+      },
+      "integration_notes": [
+        "Keep the ESPOS Drivers CMake aggregator, Peripherals.h, docs/peripheral-drivers.md and tests/peripherals in ESPOS; preserve the existing public include path through the parent component."
+      ]
+    },
+    {
+      "id": "driver_core",
+      "display_name": "DriverCore",
+      "repo": "ESP-OS-DriverCore",
+      "path": "ESPOS/components/Drivers/Core",
+      "sdk_component_name": "espos_driver_core",
+      "dependency_ids": [],
+      "sdk_requires": [],
+      "extras": [
+        {
+          "source": "ESPOS/components/Drivers/Driver.h",
+          "destination": "Driver.h"
+        },
+        {
+          "source": "ESPOS/components/Drivers/DriverManager.h",
+          "destination": "DriverManager.h"
+        }
+      ],
+      "license": {
+        "spdx": "NOASSERTION",
+        "notice_files": [],
+        "third_party": []
+      },
+      "integration_notes": [
+        "Core is a new submodule path populated from the two existing shared headers. Keep forwarding headers at ESPOS/components/Drivers/Driver.h and DriverManager.h so current include paths remain valid. Do not duplicate the header implementations in multiple repositories."
+      ]
+    }
+  ]
+}

@@ -12,6 +12,8 @@ set(ESPOS_NGRAM_MODEL "" CACHE FILEPATH "Compact NGTR model to flash into the ng
 set(ESPOS_NGRAM_BENCH_CASES "" CACHE FILEPATH "GBUTest reference header for the device benchmark")
 set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS
     "${ESPOS_CONFIG}" "${CMAKE_CURRENT_LIST_DIR}/tools/python/espos_config.py"
+    "${CMAKE_CURRENT_LIST_DIR}/tools/python/service_config.py"
+    "${CMAKE_CURRENT_LIST_DIR}/tools/python/boot_screen_assets.py"
     "${CMAKE_CURRENT_LIST_DIR}/tools/python/fat_storage_targets.json")
 execute_process(
     COMMAND "${PYTHON}" "${CMAKE_CURRENT_LIST_DIR}/tools/python/espos_config.py"
@@ -23,6 +25,21 @@ if(NOT espos_config_result EQUAL 0)
 endif()
 
 include("${CMAKE_BINARY_DIR}/generated/espos_components.cmake")
+include("${CMAKE_BINARY_DIR}/generated/espos_service_partitions.cmake")
+if(ESPOS_SERVICE_PARTITION_INPUTS)
+    set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${ESPOS_SERVICE_PARTITION_INPUTS})
+endif()
+# ESPOS_BOOT_SCREEN_CONFIGURATION v1
+# Logo edits must regenerate the compiled flash asset just like YAML edits.
+if(ESPOS_MQTT_CONFIG_FILES)
+    set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${ESPOS_MQTT_CONFIG_FILES})
+endif()
+if(ESPOS_SERVICE_CONFIG_FILES)
+    set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${ESPOS_SERVICE_CONFIG_FILES})
+endif()
+if(ESPOS_BOOT_LOGO_FILE)
+    set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${ESPOS_BOOT_LOGO_FILE}")
+endif()
 if(ESPOS_PROFILE STREQUAL "full" OR ESPOS_USE_LVGL)
     espos_require_advanced_keyboard()
 endif()
@@ -57,12 +74,16 @@ endif()
 set(espos_core_libraries_root "${CMAKE_CURRENT_LIST_DIR}/third_party/freertos_libraries/components")
 # ESPOS_BUILTIN_CRON v1
 # ESPOS_BUILTIN_GRASP v1
-set(espos_core_library_components cron_scheduler)
+set(espos_core_library_components cron_scheduler aspect)
+if(NOT EXISTS "${CMAKE_CURRENT_LIST_DIR}/components/aspect/CMakeLists.txt")
+    message(FATAL_ERROR "The built-in Aspect startup component is missing")
+endif()
 if(NOT EXISTS "${CMAKE_CURRENT_LIST_DIR}/components/cron_scheduler/CMakeLists.txt")
     message(FATAL_ERROR "The built-in ESP-OS cron_scheduler component is missing")
 endif()
 # ESPOS_APPLICATION_LIBRARIES v1
-foreach(component IN ITEMS task_scheduler grasp vault amqp coap dds lwm2m websocket fat_filesystem)
+# ESPOS_SNTP_CONFIGURATION v1
+foreach(component IN ITEMS task_scheduler grasp vault amqp coap dds lwm2m websocket esphome_api ddns upnp mqtt mqtt_agent fat_filesystem sntp ota_manager runtime_settings diagnostics app_state mdns_service http_service mqtt_outbox)
     string(TOUPPER "${component}" option)
     if(ESPOS_USE_${option})
         if(NOT EXISTS "${CMAKE_CURRENT_LIST_DIR}/components/${component}/CMakeLists.txt")
@@ -71,9 +92,12 @@ foreach(component IN ITEMS task_scheduler grasp vault amqp coap dds lwm2m websoc
         list(APPEND espos_core_library_components "${component}")
     endif()
 endforeach()
+if(ESPOS_USE_MDNS_SERVICE)
+    list(APPEND EXTRA_COMPONENT_DIRS "${CMAKE_CURRENT_LIST_DIR}/components/mdns_service/vendor/mdns")
+endif()
 if(ESPOS_CONFIGURED_FAT_STORAGE)
-    # The generated component mounts configured storage before app_main and
-    # keeps its helper available without editing custom application sources.
+    # Aspect starts configured storage in built-in applications. The generated
+    # wrapper retains pre-app_main mounting for legacy/custom applications.
     list(APPEND EXTRA_COMPONENT_DIRS "${CMAKE_BINARY_DIR}/generated/espos_fat_storage")
     list(APPEND espos_core_library_components espos_fat_storage)
 endif()
@@ -102,11 +126,10 @@ if(ESPOS_PROFILE STREQUAL "minimal" OR NOT ESPOS_USE_WIFI)
 endif()
 
 if(ESPOS_PROFILE STREQUAL "minimal")
-    # main declares only FreeRTOS/log/system dependencies in this profile.
+    # main declares Aspect/Grasp/cron plus selected optional dependencies.
     # IDF then builds their dependency closure instead of every project component.
     foreach(component IN LISTS COMPONENTS)
-        if(NOT component STREQUAL "main" AND NOT component IN_LIST espos_core_library_components
-                AND NOT (ESPOS_PLATFORMIO AND component STREQUAL "__pio_env"))
+        if(NOT component STREQUAL "main" AND NOT component IN_LIST espos_core_library_components)
             message(FATAL_ERROR "The minimal profile supports only main, selected optional libraries and their required IDF dependencies")
         endif()
     endforeach()
@@ -153,14 +176,9 @@ endif()
 # generated projects whose customized main/CMakeLists.txt is preserved. They
 # also prevent IDF's main-component expansion from adding unchecked libraries
 # in full + Wi-Fi builds.
-# ESPOS_PLATFORMIO_COMPONENT_ROOTS v1
-# PlatformIO needs its C/C++/ASM environment component in the CMake codemodel.
-# An explicit component list bypasses its patched default minimal roots.
-if(espos_core_library_components OR ESPOS_PLATFORMIO)
+# ESPOS_NATIVE_COMPONENT_ROOTS v1
+if(espos_core_library_components)
     list(APPEND COMPONENTS main ${espos_core_library_components})
-    if(ESPOS_PLATFORMIO)
-        list(APPEND COMPONENTS __pio_env)
-    endif()
     list(REMOVE_DUPLICATES COMPONENTS)
 endif()
 
@@ -179,6 +197,16 @@ if(ESPOS_USE_LVGL)
         set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS
             "${espos_generated_ui}/espos-ui.json" "${espos_generated_ui}/espos_ui_sdkconfig.defaults")
     endif()
+    # ESPOS_LVGL_BOOT_SCREEN v1
+    # The early splash uses compiled fonts and labels before FAT/assets exist.
+    # Apply after authored requirements so a fresh build always has its basics.
+    set(espos_boot_defaults "${CMAKE_BINARY_DIR}/generated/sdkconfig.boot-screen.defaults")
+    file(WRITE "${espos_boot_defaults}"
+        "CONFIG_LV_USE_LABEL=y\nCONFIG_LV_FONT_MONTSERRAT_14=y\nCONFIG_LV_FONT_MONTSERRAT_28=y\n")
+    if(ESPOS_BOOT_LOGO_FILE)
+        file(APPEND "${espos_boot_defaults}" "CONFIG_LV_USE_IMAGE=y\nCONFIG_LV_DRAW_SW_SUPPORT_ARGB8888=y\n")
+    endif()
+    list(APPEND SDKCONFIG_DEFAULTS "${espos_boot_defaults}")
     include(FetchContent)
     if(POLICY CMP0135)
         cmake_policy(SET CMP0135 NEW)
@@ -193,7 +221,32 @@ if(ESPOS_USE_LVGL)
     list(APPEND EXTRA_COMPONENT_DIRS "${lvgl_SOURCE_DIR}" "${CMAKE_CURRENT_LIST_DIR}/Keyboard/AdvancedKeyboard" "${CMAKE_CURRENT_LIST_DIR}/Keyboard")
 endif()
 
+# ESPOS_OPTIONAL_SERVICES v1
+list(APPEND SDKCONFIG_DEFAULTS "${CMAKE_BINARY_DIR}/generated/sdkconfig.services.defaults")
+idf_build_set_property(ESPOS_USE_LVGL "${ESPOS_USE_LVGL}")
 project(ESPOS)
+
+# ESPOS_LVGL_PSRAM_DRAW_BUFFERS v1
+if(ESPOS_USE_LVGL AND ESPOS_LVGL_DRAW_BUFFERS_IN_PSRAM)
+    if(NOT CONFIG_SPIRAM OR NOT CONFIG_SPIRAM_BOOT_INIT OR
+       NOT (CONFIG_SPIRAM_USE_MALLOC OR CONFIG_SPIRAM_USE_CAPS_ALLOC))
+        message(FATAL_ERROR
+            "LVGL PSRAM draw buffers require initialized PSRAM in the capability heap. "
+            "Enable CONFIG_SPIRAM, CONFIG_SPIRAM_BOOT_INIT and either "
+            "CONFIG_SPIRAM_USE_MALLOC or CONFIG_SPIRAM_USE_CAPS_ALLOC, or disable "
+            "lvgl.draw_buffers_in_psram.")
+    endif()
+    # ESPOS_LVGL_PSRAM_MODE v1: a stale SDK cache must not silently override
+    # the explicit physical module selection. QEMU owns an isolated memory map.
+    if(NOT ESPOS_QEMU_DISPLAY AND IDF_TARGET STREQUAL "esp32s3")
+        if((ESPOS_LVGL_PSRAM_MODE STREQUAL "octal" AND NOT CONFIG_SPIRAM_MODE_OCT) OR
+           (ESPOS_LVGL_PSRAM_MODE STREQUAL "quad" AND NOT CONFIG_SPIRAM_MODE_QUAD))
+            message(FATAL_ERROR
+                "LVGL PSRAM bus mode differs from the active sdkconfig. Regenerate the project "
+                "or select the matching Quad/Octal mode in ESP-IDF Component config -> ESP PSRAM.")
+        endif()
+    endif()
+endif()
 
 # Host content is optional. Only an explicit directory adds the native FAT
 # image to the project flash targets; ordinary builds preserve device files.

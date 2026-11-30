@@ -1,0 +1,6 @@
+{
+  "format": 1,
+  "repository": "https://github.com/rohmer/LVGL_UI_Creator.git",
+  "branch": "Master",
+  "checkout_directory": "third_party/LVGL_UI_Creator"
+}

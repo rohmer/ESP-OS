@@ -1,0 +1,26 @@
+[
+  {
+    "path": "CMakeLists.txt",
+    "sha256": "010cb65ab8dbbc9f3e9abdb5978c1cc674fb34ee3bae118670cd3dc063ff2153",
+    "lf": "7d84db046efdaa65",
+    "crlf": "50afdf927f5dfbad"
+  },
+  {
+    "path": "Keyboard/CMakeLists.txt",
+    "sha256": "9f473e7de3b1ea527484db0dadd2b149f22dfe13f9db1dc3be41f71746d2a125",
+    "lf": "84bb5b8fca0048b1",
+    "crlf": "42ac45e63f05d7c1"
+  },
+  {
+    "path": "tools/python/espos_config.py",
+    "sha256": "8f74794457775dd4f860e92eaf0632cc38a445234fe4c01b0c5dfe5818050fa5",
+    "lf": "da038f08c33fe061",
+    "crlf": "c9e85907bd234e1e"
+  },
+  {
+    "path": "Keyboard/include/espos_keyboard/detail/BootScreen.h",
+    "sha256": "332d11d16c2dfb0c9ec5cf01286d02c88935607ffd312c16813504eb92c706f0",
+    "lf": "123c9a7b2d81212d",
+    "crlf": "f06771d31b8d3d86"
+  }
+]

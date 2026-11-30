@@ -2,6 +2,7 @@
 .cache/
 .t/
 /my_espos/
+/ESPOS/third_party/LVGL_UI_Creator/
 .dotnet/
 .templateengine/
 **/.vs/

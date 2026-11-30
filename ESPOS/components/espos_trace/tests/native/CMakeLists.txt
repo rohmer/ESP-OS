@@ -1,7 +1,0 @@
-cmake_minimum_required(VERSION 3.20)
-project(espos_trace_recorder_tests C)
-enable_testing()
-add_executable(trace_recorder_tests recorder_tests.c ../../src/trace_recorder.c)
-target_include_directories(trace_recorder_tests PRIVATE ../../src)
-set_property(TARGET trace_recorder_tests PROPERTY C_STANDARD 11)
-add_test(NAME trace_recorder_tests COMMAND trace_recorder_tests)

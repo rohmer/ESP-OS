@@ -1,0 +1,26 @@
+{
+  "name": "Elecrow CrowPanel Advanced 9-inch ESP32-P4 (1024x600)",
+  "vendor": "Elecrow",
+  "url": "https://github.com/Elecrow-RD/CrowPanel-Advanced-9inch-ESP32-P4-HMI-AI-Display-1024x600-IPS-Touch-Screen",
+  "frameworks": ["espidf"],
+  "build": {
+    "mcu": "esp32p4",
+    "f_cpu": "360000000L",
+    "f_flash": "80000000L",
+    "flash_mode": "qio"
+  },
+  "upload": {
+    "flash_size": "16MB",
+    "maximum_size": 16777216,
+    "maximum_ram_size": 786432,
+    "bootloader_offset": "0x2000",
+    "protocol": "esptool",
+    "require_upload_port": true,
+    "speed": 460800
+  },
+  "debug": {
+    "openocd_target": "esp32p4.cfg",
+    "default_tool": "esp-builtin",
+    "onboard_tools": ["esp-builtin"]
+  }
+}

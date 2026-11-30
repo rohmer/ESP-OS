@@ -15,8 +15,10 @@
 
 #ifdef _WIN32
 #include <windows.h>
+#include "../resources/resource.h"
 #else
 #include <SDL.h>
+#include "../assets/ProjectCreatorIconRgba.h"
 #endif
 
 namespace espos::creator {
@@ -27,6 +29,21 @@ lv_display_t* desktop_display = nullptr;
 HWND desktop_window = nullptr;
 std::atomic<WNDPROC> original_window_proc{nullptr};
 std::atomic<bool> closing{false};
+
+void set_window_icon(HWND window)
+{
+    const auto module = GetModuleHandleW(nullptr);
+    if (!module) return;
+    const auto apply = [&](WPARAM kind, int width, int height) {
+        // Resource-backed shared icons live with the executable. Leave the
+        // window's existing icon in place if this resource is unavailable.
+        const auto icon = static_cast<HICON>(LoadImageW(module,
+            MAKEINTRESOURCEW(IDI_ESPOS_PROJECT_CREATOR), IMAGE_ICON, width, height, LR_SHARED));
+        if (icon) SendMessageW(window, WM_SETICON, kind, reinterpret_cast<LPARAM>(icon));
+    };
+    apply(ICON_BIG, GetSystemMetrics(SM_CXICON), GetSystemMetrics(SM_CYICON));
+    apply(ICON_SMALL, GetSystemMetrics(SM_CXSMICON), GetSystemMetrics(SM_CYSMICON));
+}
 
 LRESULT CALLBACK desktop_window_proc(HWND window, UINT message, WPARAM wparam, LPARAM lparam)
 {
@@ -40,6 +57,18 @@ LRESULT CALLBACK desktop_window_proc(HWND window, UINT message, WPARAM wparam, L
 }
 #else
 std::atomic<std::uint32_t> desktop_window_id{0};
+
+void set_window_icon(SDL_Window* window)
+{
+    if (!window) return;
+    auto* icon = SDL_CreateRGBSurfaceWithFormatFrom(
+        const_cast<std::uint8_t*>(assets::project_creator_icon_rgba),
+        assets::project_creator_icon_width, assets::project_creator_icon_height,
+        32, assets::project_creator_icon_width * 4, SDL_PIXELFORMAT_RGBA32);
+    if (!icon) return;
+    SDL_SetWindowIcon(window, icon);
+    SDL_FreeSurface(icon); // SDL copied the icon; the wrapped RGBA bytes are static.
+}
 
 int SDLCALL desktop_event_filter(void*, SDL_Event* event)
 {
@@ -94,6 +123,7 @@ bool create_desktop(int width, int height, const char* title)
     if (!desktop_display) return false;
     desktop_window = lv_windows_get_display_window_handle(desktop_display);
     if (!desktop_window || !IsWindow(desktop_window)) return false;
+    set_window_icon(desktop_window);
     original_window_proc.store(reinterpret_cast<WNDPROC>(
         GetWindowLongPtrW(desktop_window, GWLP_WNDPROC)));
     closing.store(false);
@@ -121,6 +151,7 @@ bool create_desktop(int width, int height, const char* title)
     desktop_window_id.store(SDL_GetWindowID(lv_sdl_window_get_window(desktop_display)));
     SDL_SetEventFilter(desktop_event_filter, nullptr);
     lv_sdl_window_set_title(desktop_display, title);
+    set_window_icon(lv_sdl_window_get_window(desktop_display));
     lv_sdl_window_set_resizeable(desktop_display, true);
     lv_display_set_default(desktop_display);
     if (!lv_group_get_default()) lv_group_set_default(lv_group_create());

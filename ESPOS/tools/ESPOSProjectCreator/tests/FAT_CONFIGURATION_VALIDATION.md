@@ -1,5 +1,9 @@
 # FAT storage configuration validation
 
+This is a historical validation record. The alternate build integration noted
+below has since been removed. Current builds, uploads and reproduction use
+ESP-IDF directly; see [native FAT SDK checks](fat_storage_sdk/README.md).
+
 Validated on Windows on 2026-11-26 with ESP-IDF 6.1.0, the normal Release
 Project Creator executable and test-owned build/flash images. Physical SD card
 I/O and physical-device flashing were not performed.
@@ -41,12 +45,11 @@ I/O and physical-device flashing were not performed.
   payload. Missing `construct` was prepared automatically in the SDK's dedicated
   Python environment; dependency failures stop image generation/upload setup.
 
-Reproduce the SDK and PlatformIO integration checks using the commands in
+Reproduce the current native SDK integration checks using the commands in
 [fat_storage_sdk/README.md](fat_storage_sdk/README.md). Configuration tests use:
 
 ```powershell
 python -m unittest discover -s ESPOS/tests/python -p "test*config.py"
-python -m unittest discover -s ESPOS/tests/python -p test_platformio_fat_image.py
 python ESPOS/tests/python/run_fat_storage_native.py
 python ESPOS/tools/python/generate_fat_storage_targets.py --check --verify-sdk C:/esp/v6.1/esp-idf
 ```

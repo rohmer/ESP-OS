@@ -391,7 +391,7 @@ def run_graphics(command, args, live_trace=None):
             qmp.close()
 
 
-def make_flash(project, build, platformio=False):
+def make_flash(project, build):
     manifest = build / "flasher_args.json"
     if not manifest.is_file():
         raise ValueError("Build the project first; no flasher_args.json in " + str(build))
@@ -406,19 +406,8 @@ def make_flash(project, build, platformio=False):
     files = data.get("flash_files")
     if not isinstance(files, dict) or not files:
         raise ValueError("Flash manifest has no images")
-    aliases = {}
-    if platformio:
-        # PlatformIO retains IDF's manifest offsets, but its SCons builder
-        # renames the three standard binaries after CMake configuration.
-        for role, filename in (("bootloader", "bootloader.bin"),
-                               ("partition-table", "partitions.bin"),
-                               ("app", "firmware.bin")):
-            original = data.get(role, {}).get("file")
-            if original:
-                aliases[original] = filename
     pieces = []
     for offset_text, filename in files.items():
-        filename = aliases.get(filename, filename)
         offset = int(offset_text, 0)
         path = (build / filename).resolve()
         if not inside(path, project) or not path.is_file():
@@ -467,7 +456,6 @@ def make_flash(project, build, platformio=False):
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--project", required=True, type=Path)
-    parser.add_argument("--backend", choices=("native", "platformio"), default="native")
     parser.add_argument("--target", choices=("esp32s3",), default="esp32s3")
     parser.add_argument("--build-dir", type=Path, help="Read a separate QEMU build directory within this project")
     parser.add_argument("--sdkconfig", type=Path, help="SDK configuration for the separate QEMU build")
@@ -504,11 +492,11 @@ def main(argv=None):
     if args.build_dir:
         build = args.build_dir if args.build_dir.is_absolute() else project / args.build_dir
     else:
-        build = project / (".pio/build/espos" if args.backend == "platformio" else "build")
+        build = project / "build"
     build = build.resolve(strict=True)
     if not inside(build, project):
         raise ValueError("QEMU build directory must be within the selected project")
-    flash, efuse = make_flash(project, build, args.backend == "platformio")
+    flash, efuse = make_flash(project, build)
     print("Uploaded ESP32-S3 firmware to emulated flash: " + str(flash), flush=True)
     if args.prepare_only:
         return 0
@@ -520,7 +508,7 @@ def main(argv=None):
     def drive_path(path):
         # QEMU's comma-separated -drive syntax escapes a literal comma by doubling it.
         return str(path).replace(",", ",,")
-    config_path = args.sdkconfig if args.sdkconfig else project / ("sdkconfig.espos" if args.backend == "platformio" else "sdkconfig")
+    config_path = args.sdkconfig if args.sdkconfig else project / "sdkconfig"
     if not config_path.is_absolute():
         config_path = project / config_path
     config_path = config_path.resolve()

@@ -9,15 +9,28 @@ if(ESPOS_QEMU_DISPLAY)
     endif()
     set(display_sources "QemuStartupEsp.cpp" "QemuDisplayEsp.cpp")
     set(display_requires esp_timer freertos log esp_driver_uart heap task_scheduler)
-elseif(espos_target STREQUAL "esp32p4")
+elseif(ESPOS_LVGL_BOARD STREQUAL "crowpanel_p4")
+    if(NOT espos_target STREQUAL "esp32p4")
+        message(FATAL_ERROR "The CrowPanel P4 display requires an ESP32-P4 target")
+    endif()
     set(display_sources "StartupEsp.cpp" "CrowPanelDisplayEsp.cpp" "CrowPanelTouchEsp.cpp")
-    set(display_requires esp_timer freertos log esp_lcd esp_driver_gpio esp_driver_i2c esp_hw_support task_scheduler)
+    set(display_requires esp_timer freertos log esp_lcd p4_framebuffer esp_driver_gpio esp_driver_i2c esp_hw_support task_scheduler)
+elseif(ESPOS_LVGL_BOARD STREQUAL "crowpanel_advance_7_s3")
+    if(NOT espos_target STREQUAL "esp32s3")
+        message(FATAL_ERROR "The CrowPanel Advance 7 display requires an ESP32-S3 target")
+    endif()
+    set(display_sources "StartupEsp.cpp" "CrowPanelAdvance7DisplayEsp.cpp")
+    set(display_requires esp_timer freertos log esp_lcd esp_driver_gpio esp_driver_i2c
+                         esp_hw_support heap lovyangfx task_scheduler)
+else()
+    set(display_sources "StartupEsp.cpp" "CustomDisplayEsp.cpp")
+    set(display_requires esp_timer freertos log task_scheduler)
 endif()
 # ESP-IDF discovers dependency closure in a separate CMake script which does
 # not inherit project cache options. Include the S3 virtual-port dependencies
 # there so a QEMU-enabled real configure can use the UART driver safely.
 if(CMAKE_BUILD_EARLY_EXPANSION AND espos_target STREQUAL "esp32s3")
-    set(display_requires esp_timer freertos log esp_driver_uart heap task_scheduler)
+    list(APPEND display_requires esp_driver_uart heap)
 endif()
 # ESPOS_GENERATED_UI_STARTUP v1
 idf_build_get_property(espos_ui_project_dir PROJECT_DIR)
@@ -35,14 +48,24 @@ if(ESPOS_USE_LVGL AND EXISTS "${espos_generated_ui_dir}/espos-ui.json")
     list(APPEND display_sources "${espos_generated_ui_dir}/_espos/GeneratedUIStartup.cpp")
     list(APPEND display_requires GeneratedUI esp_timer freertos log task_scheduler)
 endif()
-idf_component_register(SRCS "${ADVANCED_KEYBOARD_ROOT}/integrations/espos/TypingView.cpp" "TypingViewEsp.cpp" ${display_sources}
+# ESPOS_BOOT_SCREEN_CONFIGURATION v1
+# Provisioning widgets are optional even when the display itself is enabled.
+set(wifi_setup_sources)
+if(ESPOS_USE_LVGL AND ESPOS_USE_WIFI)
+    list(APPEND wifi_setup_sources "WifiSetupEsp.cpp")
+endif()
+idf_component_register(SRCS "${ADVANCED_KEYBOARD_ROOT}/integrations/espos/TypingView.cpp" "TypingViewEsp.cpp" ${wifi_setup_sources} ${display_sources}
                        INCLUDE_DIRS "${ADVANCED_KEYBOARD_ROOT}/include" "${ADVANCED_KEYBOARD_ROOT}/integrations/espos/include" "include"
+                       PRIV_INCLUDE_DIRS "${espos_build_dir}/generated"
                        REQUIRES lvgl ngram_trie AdvancedKeyboard
                        PRIV_REQUIRES grasp ${display_requires})
 target_compile_features(${COMPONENT_LIB} PUBLIC cxx_std_17)
 target_compile_definitions(${COMPONENT_LIB} PUBLIC ESPOS_KEYBOARD_LEGACY_VIEW_ADAPTER=1)
 target_compile_options(${COMPONENT_LIB} PRIVATE $<$<COMPILE_LANGUAGE:CXX>:-fexceptions>)
 # ESPOS_GENERATED_UI_DEFINITIONS v1
+if(ESPOS_USE_LVGL AND ESPOS_USE_WIFI)
+    target_compile_definitions(${COMPONENT_LIB} PRIVATE ESPOS_WIFI_SETUP_UI=1)
+endif()
 if(ESPOS_QEMU_DISPLAY)
     target_compile_definitions(${COMPONENT_LIB} PRIVATE ESPOS_QEMU_DISPLAY=1)
 endif()

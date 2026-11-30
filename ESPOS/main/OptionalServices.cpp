@@ -1,0 +1,460 @@
+// ESPOS_OPTIONAL_SERVICES v1
+#include "OptionalServices.h"
+#include "espos_services_config.h"
+#include <array>
+#include <algorithm>
+#include <atomic>
+#include <charconv>
+#include <cerrno>
+#include <cstdio>
+#include <cstring>
+#include <mutex>
+#include <string_view>
+#include <sys/stat.h>
+#include <esp_log.h>
+#include <esp_system.h>
+#include <esp_timer.h>
+#include <freertos/FreeRTOS.h>
+#include <freertos/task.h>
+#ifdef ESPOS_USE_WIFI
+#include "WifiStartup.h"
+#endif
+#if ESPOS_SERVICE_RUNTIME_SETTINGS_ENABLED
+#include <espos/RuntimeSettings.h>
+#include <grasp/json/Json.h>
+#endif
+#if ESPOS_SERVICE_DIAGNOSTICS_ENABLED
+#include <espos/Diagnostics.h>
+#endif
+#if ESPOS_SERVICE_OTA_MANAGER_ENABLED
+#include <espos/OtaManager.h>
+#endif
+#if ESPOS_SERVICE_APP_STATE_ENABLED
+#include <espos/AppState.h>
+#endif
+#if ESPOS_SERVICE_MDNS_SERVICE_ENABLED
+#include <mdns_service/Service.h>
+#endif
+#if ESPOS_SERVICE_HTTP_SERVICE_ENABLED
+#include <http_service/Service.h>
+#endif
+#ifdef ESPOS_CONFIGURED_MQTT
+#include "MqttStartup.h"
+#endif
+#if ESPOS_SERVICE_MQTT_OUTBOX_ENABLED
+#include <mqtt_outbox/Outbox.h>
+#endif
+
+namespace espos::services {
+namespace {
+using startup::Service;
+constexpr std::uint32_t bit(Service s)noexcept{return std::uint32_t{1}<<static_cast<unsigned>(s);}
+constexpr char tag[]="services";
+std::mutex control;
+std::atomic<std::uint32_t> live{},executing{};
+std::atomic<bool> workerEntered{},applicationIsReady{};
+std::atomic<TaskHandle_t> workerTask{};
+constexpr std::size_t stackBytes=12288;
+alignas(portBYTE_ALIGNMENT) StackType_t workerStack[stackBytes/sizeof(StackType_t)];
+StaticTask_t workerControl;
+std::atomic<std::uint64_t> rejectedCommands{},rebootAt{};
+std::atomic<esp_err_t> runtimeConfigurationError{ESP_OK};
+std::uint64_t now()noexcept{return static_cast<std::uint64_t>(esp_timer_get_time()/1000);}
+#if ESPOS_SERVICE_MDNS_SERVICE_ENABLED
+mdns::Service discovery;
+#endif
+#if ESPOS_SERVICE_HTTP_SERVICE_ENABLED
+http::Server admin;
+#endif
+#if ESPOS_SERVICE_MQTT_OUTBOX_ENABLED
+mqtt_outbox::Outbox persistent;
+std::atomic<bool> outboxAvailable{};
+std::atomic<unsigned> outboxReaders{};
+struct OutboxBorrow {
+    bool acquired{};
+    OutboxBorrow()noexcept {++outboxReaders;acquired=outboxAvailable.load();if(!acquired)--outboxReaders;}
+    ~OutboxBorrow(){if(acquired)--outboxReaders;}
+};
+#endif
+#if ESPOS_SERVICE_APP_STATE_ENABLED
+struct Command {std::array<char,state::maximum_key_bytes+1> topic{};std::array<char,state::maximum_value_bytes+1> text{};std::size_t size{};};
+std::array<Command,8> commands;
+std::size_t commandHead{},commandCount{};
+bool stateCommand(void*,std::string_view topic,std::string_view text)noexcept {
+    std::lock_guard lock(control);
+    if(!(live.load()&bit(Service::AppState))||commandCount==commands.size()||topic.size()>state::maximum_key_bytes||text.size()>state::maximum_value_bytes)return false;
+    auto& slot=commands[(commandHead+commandCount)%commands.size()];slot={};
+    std::copy(topic.begin(),topic.end(),slot.topic.begin());std::copy(text.begin(),text.end(),slot.text.begin());slot.size=text.size();++commandCount;
+    if(const auto task=workerTask.load())xTaskNotifyGive(task);
+    return true;
+}
+void sendCommands()noexcept {
+    for(unsigned budget=0;budget<8;++budget) {
+        Command item;
+        {std::lock_guard lock(control);if(!commandCount)break;item=commands[commandHead];commandHead=(commandHead+1)%commands.size();--commandCount;}
+        bool accepted=false;
+#if ESPOS_SERVICE_MQTT_OUTBOX_ENABLED
+        if(outboxAvailable.load())accepted=enqueue(item.topic.data(),item.text.data(),item.size)==ESP_OK;
+        else
+#endif
+        {
+#ifdef ESPOS_CONFIGURED_MQTT
+            accepted=static_cast<bool>(mqtt_startup::configured_mqtt_agent().publish(item.topic.data(),
+                {reinterpret_cast<const std::uint8_t*>(item.text.data()),item.size},mqtt::QoS::AtLeastOnce));
+#endif
+        }
+        if(!accepted)++rejectedCommands;
+    }
+}
+#endif
+
+#if ESPOS_SERVICE_RUNTIME_SETTINGS_ENABLED
+using Json=grasp::json::Document<grasp::Placement::PreferExternal>;
+bool boundedJson(std::string_view text)noexcept {
+    if(text.size()>settings::MaxPayload)return false;
+    unsigned depth=0;bool quoted=false,escape=false;
+    for(const char c:text){if(quoted){if(escape)escape=false;else if(c=='\\')escape=true;else if(c=='"')quoted=false;}
+        else if(c=='"')quoted=true;else if(c=='{'||c=='['){if(++depth>16)return false;}else if(c=='}'||c==']'){if(!depth)return false;--depth;}}
+    return !depth&&!quoted;
+}
+bool readDocument(const char* key,bool secret,Json& doc,settings::Result* outcome=nullptr)noexcept {
+    std::array<char,settings::MaxPayload> bytes{};settings::RecordInfo record;
+    const auto result=settings::read(key,bytes.data(),bytes.size(),record,secret);if(outcome)*outcome=result;
+    if(result!=settings::Result::Ok)return false;
+    if(record.schemaVersion!=1||record.format!=settings::Format::Json||!boundedJson({bytes.data(),record.length})){if(outcome)*outcome=settings::Result::Corrupt;return false;}
+    doc=Json::parse(bytes.data(),bytes.data()+record.length,nullptr,false);if(!doc.is_object()){if(outcome)*outcome=settings::Result::Corrupt;return false;}return true;
+}
+bool textField(const Json& doc,const char* key,char* output,std::size_t capacity,bool password=false)noexcept {
+    const auto field=doc.find(key);if(field==doc.end())return true;if(!field->is_string())return false;
+    const auto& value=field->get_ref<const Json::string_t&>();
+    if(value.size()>=capacity||value.find('\0')!=value.npos||value.find_first_of("\r\n")!=value.npos)return false;
+    if(!password)for(unsigned char c:value)if(c<32||c==127)return false;
+    std::copy(value.begin(),value.end(),output);output[value.size()]=0;return true;
+}
+bool mqttDocument(const Json& doc,bool secret)noexcept {
+    if(!doc.is_object())return false;
+    for(const auto& item:doc.items()) {
+        const std::string_view key(item.key().data(),item.key().size());
+        if(secret) {if(key!="username"&&key!="password")return false;}
+        else if(key!="broker"&&key!="client_id"&&key!="port"&&key!="tls"&&key!="server_name"&&key!="allow_plaintext_credentials")return false;
+        if(key=="tls"||key=="allow_plaintext_credentials"){if(!item.value().is_boolean())return false;}
+        else if(key=="port"){if(!item.value().is_number_unsigned()||item.value().get<std::uint64_t>()<1||item.value().get<std::uint64_t>()>65535)return false;}
+        else {
+            std::array<char,1025> buffer{};std::size_t capacity=key=="password"?1025:key=="broker"||key=="server_name"?254:129;
+            if(!textField(doc,item.key().c_str(),buffer.data(),capacity,key=="password"))return false;
+            if(key=="broker"||key=="server_name") {
+                if(!buffer[0])return false;
+                for(const auto c:std::string_view(buffer.data()))if(!((c>='A'&&c<='Z')||(c>='a'&&c<='z')||(c>='0'&&c<='9')||c=='-'||c=='.'||c==':'))return false;
+            }
+        }
+    }
+    return true;
+}
+#endif
+
+#if ESPOS_SERVICE_HTTP_SERVICE_ENABLED
+http::Result response(http::Responder& out,int code,std::string_view body)noexcept {(void)out.status(code);return out.write(body);}
+bool query(std::string_view input,std::string_view name,char* output,std::size_t capacity)noexcept {
+    auto hex=[](char c)->int{if(c>='0'&&c<='9')return c-'0';if(c>='a'&&c<='f')return c-'a'+10;if(c>='A'&&c<='F')return c-'A'+10;return -1;};
+    for(std::size_t start=0;start<=input.size();) {
+        auto end=input.find('&',start);if(end==input.npos)end=input.size();const auto part=input.substr(start,end-start);const auto equal=part.find('=');
+        if(equal!=part.npos&&part.substr(0,equal)==name) {
+            std::size_t length=0;for(std::size_t i=equal+1;i<part.size();++i){char c=part[i];if(c=='%'){if(i+2>=part.size())return false;const int a=hex(part[i+1]),b=hex(part[i+2]);if(a<0||b<0)return false;c=static_cast<char>(a*16+b);i+=2;}else if(c=='+')c=' ';
+                if(static_cast<unsigned char>(c)<32||c==127||length+1>=capacity)return false;
+                output[length++]=c;}
+            output[length]=0;return true;
+        }
+        if(end==input.size())break;
+        start=end+1;
+    }
+    return false;
+}
+http::Result statusRoute(void*,const http::RequestView&,http::Responder& out)noexcept {
+    std::size_t heap=0,psram=0,queued=0;unsigned reset=0;std::uint64_t acknowledged=0;
+#if ESPOS_SERVICE_DIAGNOSTICS_ENABLED
+    const auto health=diagnostics::snapshot();heap=health.freeHeap;psram=health.freePsram;reset=health.resetReason;
+#endif
+#if ESPOS_SERVICE_MQTT_OUTBOX_ENABLED
+    {OutboxBorrow borrow;if(borrow.acquired){const auto state=persistent.status();queued=state.pending;acknowledged=state.acknowledged;}}
+#endif
+    unsigned otaState=0,otaResult=0;std::size_t otaRead=0,otaTotal=0;bool pending=false;
+#if ESPOS_SERVICE_OTA_MANAGER_ENABLED
+    const auto update=ota::status();otaState=static_cast<unsigned>(update.state);otaResult=static_cast<unsigned>(update.result);otaRead=update.bytesRead;otaTotal=update.totalBytes;pending=update.pendingValidation;
+#endif
+    char json[768];std::snprintf(json,sizeof(json),"{\"uptime_ms\":%llu,\"free_heap\":%zu,\"free_psram\":%zu,\"reset_reason\":%u,\"outbox_pending\":%zu,\"outbox_acknowledged\":%llu,\"rejected_commands\":%llu,\"runtime_config_error\":%d,\"application_ready\":%s,\"ota\":{\"state\":%u,\"result\":%u,\"bytes\":%zu,\"total\":%zu,\"pending_validation\":%s}}",
+        static_cast<unsigned long long>(now()),heap,psram,reset,queued,static_cast<unsigned long long>(acknowledged),static_cast<unsigned long long>(rejectedCommands.load()),runtimeConfigurationError.load(),applicationIsReady.load()?"true":"false",otaState,otaResult,otaRead,otaTotal,pending?"true":"false");return out.write(json);
+}
+http::Result settingsRoute(void*,const http::RequestView& req,http::Responder& out)noexcept {
+#if ESPOS_SERVICE_RUNTIME_SETTINGS_ENABLED
+    char key[settings::MaxKey+1]{};if(!query(req.query,"key",key,sizeof(key))||!settings::validKey(key))return response(out,400,"{\"error\":\"valid key required\"}");
+    char secretText[8]{};const bool secret=query(req.query,"secret",secretText,sizeof(secretText))&&std::string_view(secretText)=="1";
+    if(req.method==http::Method::Get){if(secret||std::string_view(key)=="mqtt_auth"||std::string_view(key)=="wifi")return response(out,403,"{\"error\":\"secrets are write-only\"}");
+        std::array<std::uint8_t,settings::MaxPayload> bytes{};settings::RecordInfo record;const auto result=settings::read(key,bytes.data(),bytes.size(),record);
+        if(result!=settings::Result::Ok)return response(out,result==settings::Result::NotFound?404:503,"{\"error\":\"setting unavailable\"}");
+        if(record.format==settings::Format::Binary)(void)out.contentType("application/octet-stream");
+        return out.write({bytes.data(),record.length});}
+    const std::string_view body(reinterpret_cast<const char*>(req.body.data()),req.body.size());
+    if(!boundedJson(body))return response(out,400,"{\"error\":\"bounded JSON required\"}");
+    if(std::string_view(key)=="mqtt"||std::string_view(key)=="mqtt_auth") {
+        const auto document=Json::parse(body.begin(),body.end(),nullptr,false);
+        if((std::string_view(key)=="mqtt_auth")!=secret||!mqttDocument(document,secret))return response(out,400,"{\"error\":\"invalid MQTT setting or secret namespace\"}");
+    }
+    if(std::string_view(key)=="wifi") {
+#ifdef ESPOS_USE_WIFI
+        const auto document=Json::parse(body.begin(),body.end(),nullptr,false);
+        if(!secret||!document.is_object()||document.size()!=2||!document.contains("ssid")||!document["ssid"].is_string()||!document.contains("password")||!document["password"].is_string())return response(out,400,"{\"error\":\"Wi-Fi requires secret=1 and ssid/password\"}");
+        const auto& ssid=document["ssid"].get_ref<const Json::string_t&>();const auto& password=document["password"].get_ref<const Json::string_t&>();
+        const auto result=startup::queue_wifi_credentials({ssid.data(),ssid.size()},{password.data(),password.size()});
+        return response(out,result==ESP_OK?202:400,result==ESP_OK?"{\"saved_pending\":true,\"reboot_required\":true}":"{\"error\":\"Wi-Fi request rejected\"}");
+#else
+        return response(out,503,"{}");
+#endif
+    }
+    char schemaText[8]{};unsigned schema=1;
+    if(query(req.query,"schema",schemaText,sizeof(schemaText))){const auto parsed=std::from_chars(schemaText,schemaText+std::strlen(schemaText),schema);if(parsed.ec!=std::errc{}||*parsed.ptr||!schema||schema>65535)return response(out,400,"{\"error\":\"invalid schema\"}");}
+    if((std::string_view(key)=="mqtt"||std::string_view(key)=="mqtt_auth")&&schema!=1)return response(out,400,"{\"error\":\"MQTT schema must be one\"}");
+    const auto saved=settings::write(key,req.body.data(),req.body.size(),static_cast<std::uint16_t>(schema),settings::Format::Json,secret);
+    if(saved!=settings::Result::Ok)return response(out,saved==settings::Result::InvalidArgument?400:503,"{\"error\":\"setting not saved\"}");
+#ifdef ESPOS_CONFIGURED_MQTT
+    if(std::string_view(key)=="mqtt"||std::string_view(key)=="mqtt_auth")mqtt_startup::request_reload();
+#endif
+    return response(out,200,"{\"saved\":true}");
+#else
+    (void)req;return response(out,503,"{\"error\":\"runtime settings unavailable\"}");
+#endif
+}
+http::Result filesRoute(void*,const http::RequestView& req,http::Responder& out)noexcept {
+    constexpr std::string_view root(ESPOS_SERVICE_FILE_ROOT);
+    if(root.empty())return response(out,503,"{\"error\":\"configured FAT storage required\"}");
+    std::array<char,192> relative{};if(!query(req.query,"path",relative.data(),relative.size())||!relative[0])return response(out,400,"{\"error\":\"relative path required\"}");
+    const std::string_view name(relative.data());
+    if(name.front()=='/'||name.find('\\')!=name.npos||name.find(':')!=name.npos)return response(out,400,"{\"error\":\"invalid path\"}");
+    for(std::size_t start=0;start<=name.size();){auto end=name.find('/',start);if(end==name.npos)end=name.size();const auto part=name.substr(start,end-start);if(part.empty()||part=="."||part=="..")return response(out,400,"{\"error\":\"invalid path\"}");if(end==name.size())break;start=end+1;}
+    std::array<char,256> path{};const auto length=std::snprintf(path.data(),path.size(),"%.*s/%s",static_cast<int>(root.size()),root.data(),relative.data());
+    if(length<0||static_cast<std::size_t>(length)>=path.size())return response(out,400,"{\"error\":\"path too long\"}");
+    auto* file=std::fopen(path.data(),"rb");if(!file)return response(out,404,"{\"error\":\"file not found\"}");
+    if(std::fseek(file,0,SEEK_END)){std::fclose(file);return response(out,503,"{}");}const auto size=std::ftell(file);std::rewind(file);
+    if(size<0||size>65536){std::fclose(file);return response(out,413,"{\"error\":\"file exceeds transfer limit\"}");}
+    (void)out.contentType("application/octet-stream");std::array<std::uint8_t,1024> bytes{};http::Result result;
+    for(;;){const auto count=std::fread(bytes.data(),1,bytes.size(),file);if(count){result=out.write({bytes.data(),count});if(!result)break;}if(count<bytes.size()){if(std::ferror(file))result={http::Error::Backend};break;}}
+    std::fclose(file);return result;
+}
+http::Result crashRoute(void*,const http::RequestView&,http::Responder& out)noexcept {
+#if ESPOS_SERVICE_DIAGNOSTICS_ENABLED
+    std::size_t size{};if(diagnostics::coreDumpSize(size)!=diagnostics::Result::Ok)return response(out,404,"{\"error\":\"no crash report\"}");
+    if(size>65536)return response(out,413,"{\"error\":\"crash report exceeds transfer limit\"}");
+    (void)out.contentType("application/octet-stream");std::array<std::uint8_t,1024> bytes{};
+    for(std::size_t offset=0;offset<size;){const auto count=std::min(size-offset,bytes.size());if(diagnostics::readCoreDump(offset,bytes.data(),count)!=diagnostics::Result::Ok)return {http::Error::Backend};const auto result=out.write({bytes.data(),count});if(!result)return result;offset+=count;}return {};
+#else
+    return response(out,404,"{\"error\":\"diagnostics unavailable\"}");
+#endif
+}
+http::Result updateRoute(void*,const http::RequestView& req,http::Responder& out)noexcept {const auto result=requestUpdate({reinterpret_cast<const char*>(req.body.data()),req.body.size()});return response(out,result==ESP_OK?202:409,result==ESP_OK?"{\"accepted\":true}":"{\"error\":\"update rejected; check signing, URL and update status\"}");}
+http::Result rebootRoute(void*,const http::RequestView&,http::Responder& out)noexcept {rebootAt=now()+500;return response(out,202,"{\"rebooting\":true}");}
+http::Result stateRoute(void*,const http::RequestView& req,http::Responder& out)noexcept {
+#if ESPOS_SERVICE_APP_STATE_ENABLED
+    std::array<char,state::maximum_key_bytes+1> key{};if(!query(req.query,"key",key.data(),key.size()))return response(out,400,"{}");
+    const auto accepted=state::instance().publish(key.data(),{reinterpret_cast<const char*>(req.body.data()),req.body.size()});return response(out,accepted?200:400,accepted?"{\"accepted\":true}":"{\"error\":\"state rejected\"}");
+#else
+    (void)req;return response(out,503,"{}");
+#endif
+}
+#endif
+
+void worker(void*)noexcept {
+    workerEntered=true;std::uint64_t lastState=0,lastPump=0;
+    for(;;) {
+        std::uint32_t active;
+        {std::lock_guard lock(control);active=live.load();executing=active;}
+#if ESPOS_SERVICE_DIAGNOSTICS_ENABLED
+        if(active&bit(Service::Diagnostics)){diagnostics::poll();if(ESPOS_DIAGNOSTICS_WATCHDOG_TIMEOUT_MS)(void)diagnostics::feedWatchdog();}
+#endif
+#if ESPOS_SERVICE_APP_STATE_ENABLED
+        if(active&bit(Service::AppState))sendCommands();
+        if(active&bit(Service::AppState) && now()-lastState>=1000) {
+            lastState=now();char value[32]{};
+#if ESPOS_SERVICE_DIAGNOSTICS_ENABLED
+            const auto health=diagnostics::snapshot();std::snprintf(value,sizeof(value),"%zu",health.freeHeap);(void)state::instance().publish("system/free_heap",value);
+            std::snprintf(value,sizeof(value),"%zu",health.freePsram);(void)state::instance().publish("system/free_psram",value);
+#endif
+#if ESPOS_SERVICE_OTA_MANAGER_ENABLED
+            const auto update=ota::status();const auto percent=update.totalBytes?std::min<std::size_t>(100,update.bytesRead*100/update.totalBytes):0;
+            std::snprintf(value,sizeof(value),"%zu",percent);(void)state::instance().publish("system/ota/progress",value);
+#endif
+            std::snprintf(value,sizeof(value),"%llu",static_cast<unsigned long long>(now()));(void)state::instance().publish("system/uptime_ms",value);
+        }
+#endif
+#if ESPOS_SERVICE_MQTT_OUTBOX_ENABLED && defined(ESPOS_CONFIGURED_MQTT)
+        if((active&bit(Service::Outbox)) && now()-lastPump>=ESPOS_OUTBOX_RETRY_MS){
+            lastPump=now();OutboxBorrow borrow;
+            if(borrow.acquired){const auto result=persistent.pump(mqtt_startup::configured_mqtt_agent());
+                if(result.error==mqtt_outbox::Error::CompletionOverflow)mqtt_startup::request_reload();}
+        }
+#endif
+#if ESPOS_SERVICE_OTA_MANAGER_ENABLED
+        if(active&bit(Service::Ota)){ota::poll();if(ESPOS_OTA_AUTO_REBOOT&&ota::status().state==ota::State::ReadyToReboot && !rebootAt.load())rebootAt=now()+500;}
+#endif
+        executing=0;
+        if(const auto deadline=rebootAt.load();deadline && now()>=deadline)esp_restart();
+        ulTaskNotifyTake(pdTRUE,active||rebootAt.load()?(pdMS_TO_TICKS(20)?pdMS_TO_TICKS(20):1):portMAX_DELAY);
+    }
+}
+esp_err_t activate(Service service)noexcept {
+    std::lock_guard lock(control);
+    if(!workerTask.load()){const auto task=xTaskCreateStaticPinnedToCore(worker,"espos_services",sizeof(workerStack),nullptr,tskIDLE_PRIORITY+1,workerStack,&workerControl,0);if(!task)return ESP_ERR_NO_MEM;workerTask=task;}
+    live.fetch_or(bit(service));xTaskNotifyGive(workerTask.load());return ESP_OK;
+}
+esp_err_t quiesce(Service service,std::uint32_t timeout=5000)noexcept {
+    {std::lock_guard lock(control);live.fetch_and(~bit(service));}
+    const auto deadline=now()+timeout;while(executing.load()&bit(service)){if(now()>=deadline)return ESP_ERR_TIMEOUT;vTaskDelay(1);}return ESP_OK;
+}
+}
+
+void configure(startup::Features& f)noexcept {
+    f.settings=ESPOS_SERVICE_RUNTIME_SETTINGS_ENABLED;f.diagnostics=ESPOS_SERVICE_DIAGNOSTICS_ENABLED;
+    f.app_state=ESPOS_SERVICE_APP_STATE_ENABLED;f.mdns=ESPOS_SERVICE_MDNS_SERVICE_ENABLED;
+    f.http=ESPOS_SERVICE_HTTP_SERVICE_ENABLED;f.ota=ESPOS_SERVICE_OTA_MANAGER_ENABLED;f.outbox=ESPOS_SERVICE_MQTT_OUTBOX_ENABLED;
+}
+esp_err_t start(Service service)noexcept {
+    esp_err_t result=ESP_ERR_NOT_SUPPORTED;
+    switch(service) {
+#if ESPOS_SERVICE_RUNTIME_SETTINGS_ENABLED
+    case Service::Settings:{settings::Config config;config.partition=ESPOS_SETTINGS_PARTITION;config.settingsNamespace=ESPOS_SETTINGS_NAMESPACE;config.requireEncrypted=ESPOS_SETTINGS_REQUIRE_ENCRYPTION;result=settings::begin(config)==settings::Result::Ok?ESP_OK:ESP_FAIL;break;}
+#endif
+#if ESPOS_SERVICE_DIAGNOSTICS_ENABLED
+    case Service::Diagnostics:{diagnostics::Config config;config.sampleIntervalMs=ESPOS_DIAGNOSTICS_INTERVAL_MS;config.watchdog=ESPOS_DIAGNOSTICS_WATCHDOG_TIMEOUT_MS?diagnostics::WatchdogPolicy::User:diagnostics::WatchdogPolicy::Observe;result=diagnostics::begin(config)==diagnostics::Result::Ok?ESP_OK:ESP_FAIL;break;}
+#endif
+#if ESPOS_SERVICE_APP_STATE_ENABLED
+    case Service::AppState:result=state::instance().begin(ESPOS_STATE_QUEUE_CAPACITY)?ESP_OK:ESP_ERR_NO_MEM;if(result==ESP_OK)state::instance().setCommandSink(stateCommand);break;
+#endif
+#if ESPOS_SERVICE_OTA_MANAGER_ENABLED
+    case Service::Ota:{ota::Config config;config.caCertificate=ESPOS_OTA_CA_PEM[0]?ESPOS_OTA_CA_PEM:nullptr;config.requireSigned=ESPOS_OTA_REQUIRE_SIGNED;result=ota::begin(config)==ota::Result::Ok?ESP_OK:ESP_FAIL;break;}
+#endif
+#if ESPOS_SERVICE_MDNS_SERVICE_ENABLED
+    case Service::Mdns:{
+#if ESPOS_SERVICE_HTTP_SERVICE_ENABLED
+        const mdns::Advertisement advertisement{ESPOS_HTTP_TLS?"_https":"_http","_tcp",ESPOS_HTTP_PORT,{}};
+        result=discovery.start({ESPOS_MDNS_HOSTNAME,ESPOS_MDNS_INSTANCE},{&advertisement,1})?ESP_OK:ESP_FAIL;
+#else
+        result=discovery.start({ESPOS_MDNS_HOSTNAME,ESPOS_MDNS_INSTANCE})?ESP_OK:ESP_FAIL;
+#endif
+        break;}
+#endif
+#if ESPOS_SERVICE_HTTP_SERVICE_ENABLED
+    case Service::Http:{http::ServerConfig config;config.port=ESPOS_HTTP_PORT;config.tls=ESPOS_HTTP_TLS;config.certificatePem=ESPOS_HTTP_SERVER_CERT_PEM;config.privateKeyPem=ESPOS_HTTP_PRIVATE_KEY_PEM;config.adminToken=ESPOS_HTTP_TOKEN;config.maximumRequestBytes=2048;
+        const std::array<http::Route,8> routes{{{"/api/status",http::Method::Get,statusRoute},{"/api/settings",http::Method::Get,settingsRoute},{"/api/settings",http::Method::Put,settingsRoute},{"/api/files",http::Method::Get,filesRoute},{"/api/crash",http::Method::Get,crashRoute},{"/api/update",http::Method::Post,updateRoute},{"/api/reboot",http::Method::Post,rebootRoute},{"/api/state",http::Method::Put,stateRoute}}};
+        result=admin.start(config,routes)?ESP_OK:ESP_FAIL;break;}
+#endif
+#if ESPOS_SERVICE_MQTT_OUTBOX_ENABLED
+    case Service::Outbox:{if(::mkdir(ESPOS_OUTBOX_DIRECTORY,0775)!=0 && errno!=EEXIST)return ESP_FAIL;mqtt_outbox::Config config;config.directory=ESPOS_OUTBOX_DIRECTORY;config.maxStorageBytes=ESPOS_OUTBOX_MAX_BYTES;config.maxRecords=ESPOS_OUTBOX_MAX_RECORDS;result=persistent.open(config)?ESP_OK:ESP_FAIL;if(result==ESP_OK)outboxAvailable=true;break;}
+#endif
+    default:break;
+    }
+    if(result!=ESP_OK)return result;
+    result=activate(service);
+    if(result==ESP_OK)ESP_LOGI(tag,"ESP_OS_SERVICE_STARTED: %s",startup::StartupPlan::name(service));
+    return result;
+}
+esp_err_t poll(Service service)noexcept {return workerEntered.load()&&(live.load()&bit(service))?ESP_OK:ESP_ERR_NOT_FINISHED;}
+esp_err_t stop(Service service)noexcept {
+#if ESPOS_SERVICE_MQTT_OUTBOX_ENABLED
+    if(service==Service::Outbox)outboxAvailable=false;
+#endif
+    const auto result=quiesce(service);if(result!=ESP_OK)return result;
+    switch(service) {
+#if ESPOS_SERVICE_RUNTIME_SETTINGS_ENABLED
+    case Service::Settings:settings::stop();break;
+#endif
+#if ESPOS_SERVICE_DIAGNOSTICS_ENABLED
+    case Service::Diagnostics:diagnostics::stop();break;
+#endif
+#if ESPOS_SERVICE_APP_STATE_ENABLED
+    case Service::AppState:state::instance().setCommandSink(nullptr);state::instance().stop();{std::lock_guard lock(control);commandCount=commandHead=0;}break;
+#endif
+#if ESPOS_SERVICE_OTA_MANAGER_ENABLED
+    case Service::Ota:return ota::stop(5000)==ota::Result::Ok?ESP_OK:ESP_ERR_TIMEOUT;
+#endif
+#if ESPOS_SERVICE_MDNS_SERVICE_ENABLED
+    case Service::Mdns:discovery.stop();break;
+#endif
+#if ESPOS_SERVICE_HTTP_SERVICE_ENABLED
+    case Service::Http:return admin.stop()?ESP_OK:ESP_FAIL;
+#endif
+#if ESPOS_SERVICE_MQTT_OUTBOX_ENABLED
+    case Service::Outbox:{const auto deadline=now()+5000;while(outboxReaders.load()){if(now()>=deadline)return ESP_ERR_TIMEOUT;vTaskDelay(1);}persistent.close();break;}
+#endif
+    default:break;
+    }
+    return ESP_OK;
+}
+void applicationReady()noexcept {applicationIsReady=true;
+#if ESPOS_SERVICE_OTA_MANAGER_ENABLED
+    if(ota::status().pendingValidation && ota::markApplicationHealthy()!=ota::Result::Ok)ESP_LOGW(tag,"OTA health confirmation failed; rollback remains armed");
+#endif
+}
+void applicationStopping()noexcept {applicationIsReady=false;}
+void mqttMessage(const mqtt::Message& message)noexcept {
+#if ESPOS_SERVICE_APP_STATE_ENABLED && defined(ESPOS_CONFIGURED_MQTT)
+    if(live.load()&bit(Service::AppState))(void)state::instance().publish(message.topic,{reinterpret_cast<const char*>(message.payload.data()),message.payload.size()},state::Origin::Remote);
+#else
+    (void)message;
+#endif
+}
+void mqttCompletion(const mqtt_agent::Completion& completion)noexcept {
+#if ESPOS_SERVICE_MQTT_OUTBOX_ENABLED
+    OutboxBorrow borrow;if(borrow.acquired)persistent.observeCompletion(completion);
+#else
+    (void)completion;
+#endif
+}
+void mqttRetired()noexcept {
+#if ESPOS_SERVICE_MQTT_OUTBOX_ENABLED
+    OutboxBorrow borrow;if(borrow.acquired)persistent.resetAgent();
+#endif
+}
+void mqttConfiguration(mqtt_startup::Settings& config)noexcept {
+#if ESPOS_SERVICE_RUNTIME_SETTINGS_ENABLED && defined(ESPOS_CONFIGURED_MQTT)
+    struct Strings {std::array<char,254> host{},server{};std::array<char,129> id{},user{};std::array<char,1025> password{};};
+    static Strings strings;
+    auto selected=config;
+    auto copy=[](auto& out,std::string_view input){if(input.size()>=out.size())return false;out={};std::copy(input.begin(),input.end(),out.begin());return true;};
+    (void)copy(strings.host,config.host);(void)copy(strings.server,config.server_name);(void)copy(strings.id,config.client_id);(void)copy(strings.user,config.username);(void)copy(strings.password,config.password);
+    Json document;settings::Result outcome;
+    if(readDocument("mqtt",false,document,&outcome)) {
+        if(!mqttDocument(document,false)){runtimeConfigurationError=ESP_ERR_INVALID_RESPONSE;return;}
+        if(!textField(document,"broker",strings.host.data(),strings.host.size())||!textField(document,"server_name",strings.server.data(),strings.server.size())||!textField(document,"client_id",strings.id.data(),strings.id.size())){runtimeConfigurationError=ESP_ERR_INVALID_RESPONSE;return;}
+        if(document.contains("broker")&&!document.contains("server_name"))strings.server=strings.host;
+        if(const auto field=document.find("port");field!=document.end())selected.port=field->get<std::uint16_t>();
+        if(const auto field=document.find("tls");field!=document.end())selected.tls=field->get<bool>();
+        if(const auto field=document.find("allow_plaintext_credentials");field!=document.end())selected.allow_plaintext_credentials=field->get<bool>();
+    } else if(outcome!=settings::Result::NotFound){runtimeConfigurationError=ESP_ERR_INVALID_RESPONSE;return;}
+    if(readDocument("mqtt_auth",true,document,&outcome)) {
+        if(!mqttDocument(document,true)||!textField(document,"username",strings.user.data(),strings.user.size())||!textField(document,"password",strings.password.data(),strings.password.size(),true)){runtimeConfigurationError=ESP_ERR_INVALID_RESPONSE;return;}
+    } else if(outcome!=settings::Result::NotFound){runtimeConfigurationError=ESP_ERR_INVALID_RESPONSE;return;}
+    if((strings.password[0]&&!strings.user[0])||(!selected.tls&&(strings.user[0]||strings.password[0])&&!selected.allow_plaintext_credentials)){runtimeConfigurationError=ESP_ERR_INVALID_ARG;return;}
+    selected.host=strings.host.data();selected.server_name=strings.server.data();selected.client_id=strings.id.data();selected.username=strings.user.data();selected.password=strings.password.data();
+    config=selected;runtimeConfigurationError=ESP_OK;
+#else
+    (void)config;
+#endif
+}
+esp_err_t requestUpdate(std::string_view url)noexcept {
+#if ESPOS_SERVICE_OTA_MANAGER_ENABLED
+    if(!(live.load()&bit(Service::Ota))||!applicationIsReady.load())return ESP_ERR_INVALID_STATE;
+    if(url.empty())url=ESPOS_OTA_URL;
+    if(url.empty()||url.size()>1023||url.find('\0')!=url.npos)return ESP_ERR_INVALID_ARG;
+    std::array<char,1024> copy{};std::copy(url.begin(),url.end(),copy.begin());return ota::request({copy.data(),nullptr})==ota::Result::Ok?ESP_OK:ESP_FAIL;
+#else
+    (void)url;return ESP_ERR_NOT_SUPPORTED;
+#endif
+}
+esp_err_t enqueue(std::string_view topic,const void* bytes,std::size_t length,bool retain)noexcept {
+#if ESPOS_SERVICE_MQTT_OUTBOX_ENABLED
+    if(length&&!bytes)return ESP_ERR_INVALID_ARG;
+    OutboxBorrow borrow;if(!borrow.acquired)return ESP_ERR_INVALID_STATE;
+    return persistent.enqueue(topic,{static_cast<const std::uint8_t*>(bytes),length},retain)?ESP_OK:ESP_FAIL;
+#else
+    (void)topic;(void)bytes;(void)length;(void)retain;return ESP_ERR_NOT_SUPPORTED;
+#endif
+}
+}

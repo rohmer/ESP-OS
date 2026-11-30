@@ -1,0 +1,20 @@
+; Generated for pioarduino Core 6.2.0 or newer (tools/setup_pioarduino.py).
+; Keep the ESP-IDF package pinned to the bundled ESPOS baseline.
+; GCC 15.2.0+20251204 is pinned by the ESP32 platform manifest.
+[platformio]
+default_envs = espos
+src_dir = main
+
+[env:espos]
+platform = https://github.com/pioarduino/platform-espressif32/releases/download/61.04.00/platform-espressif32.zip
+framework = espidf
+board = esp32-s3-devkitc-1
+platform_packages =
+    framework-espidf @ https://github.com/pioarduino/esp-idf/releases/download/v6.1.0/esp-idf-v6.1.0.tar.xz
+board_build.cmake_extra_args = -DSDKCONFIG_DEFAULTS=sdkconfig.project.defaults -DESPOS_PLATFORMIO=ON
+extra_scripts = post:tools/platformio/fat_image.py
+board_build.flash_size = 2MB
+board_upload.flash_size = 2MB
+board_build.partitions = partitions.ngram.csv
+monitor_speed = 115200
+upload_speed = 460800

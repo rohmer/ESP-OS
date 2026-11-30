@@ -1,0 +1,6 @@
+# Elecrow Advance 7 N16R8: 16 MiB flash, 8 MiB application slot.
+# Name, Type, SubType, Offset, Size, Flags
+nvs, data, nvs, 0x9000, 0x6000,
+phy_init, data, phy, 0xf000, 0x1000,
+factory, app, factory, 0x10000, 0x800000,
+ngram, data, 0x40, 0x810000, 0x20000, readonly

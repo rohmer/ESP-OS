@@ -6,10 +6,11 @@ services and UI modules need predictable startup and reverse shutdown.
 See [source/license](../components/aspect/README.md) and the
 [complete example](../examples/aspect/README.md).
 
-It is an optional component: declare `PRIV_REQUIRES aspect` (or `REQUIRES`
-when exposing its types in public headers). Aspect does not auto-start with
-ESP-OS. Its task is separate from the built-in cron dispatcher and from the
-cooperative TaskScheduler API.
+Both ESP-OS profiles use Aspect for their built-in
+[startup graph](startup.md). Applications can also create independent
+controllers: declare `PRIV_REQUIRES aspect` (or `REQUIRES` when exposing its
+types in public headers). Its task is separate from the built-in cron
+dispatcher and from the cooperative TaskScheduler API.
 
 ## Define modules and dependencies
 

@@ -1,0 +1,127 @@
+"""Install ESP-OS's pinned pioarduino Core in an isolated, workspace-local venv.
+
+From the source repository::
+
+    python ESPOS/tools/setup_pioarduino.py --workspace-root .
+
+From a generated project::
+
+    python tools/setup_pioarduino.py --workspace-root .
+
+Requires Python 3.10+ and an Internet connection on the first run. Existing
+global PlatformIO/pioarduino installations and their settings are left alone.
+The fork retains the `pio` command and `platformio.ini` file format.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import os
+from pathlib import Path
+import re
+import subprocess
+import sys
+import venv
+
+ENVIRONMENT = ".cache/pioarduino-creator-venv"
+REPOSITORY = "https://github.com/pioarduino/platformio-core"
+
+
+def load_lock(workspace_root: Path) -> dict:
+    """Read the portable lock from a generated project or the outer repository."""
+    root = Path(workspace_root).resolve()
+    candidates = (root / "pioarduino.lock.json", root / "ESPOS/pioarduino.lock.json")
+    path = next((item for item in candidates if item.is_file()), None)
+    if path is None:
+        raise FileNotFoundError(f"No pioarduino.lock.json found in {root}")
+    data = json.loads(path.read_text(encoding="utf-8"))
+    if not isinstance(data, dict) or type(data.get("format")) is not int or data["format"] != 1:
+        raise ValueError("Unsupported pioarduino lock format")
+    core = data.get("core")
+    if not isinstance(core, dict) or core.get("repository") != REPOSITORY:
+        raise ValueError("The Core must come from the pioarduino repository")
+    if not isinstance(core.get("revision"), str) or not re.fullmatch(r"[0-9a-f]{40}", core["revision"]):
+        raise ValueError("Pin pioarduino Core to a complete Git commit")
+    version = core.get("version")
+    if not isinstance(version, str) or not re.fullmatch(r"\d+\.\d+\.\d+(?:\.post\d+)?", version):
+        raise ValueError("Invalid pioarduino Core version")
+    if tuple(map(int, version.split(".")[:2])) < (6, 2):
+        raise ValueError("ESP-OS requires pioarduino Core 6.2 or newer")
+    platform = data.get("platform")
+    if not isinstance(platform, dict) or not isinstance(platform.get("version"), str) or not re.fullmatch(r"\d+\.\d+\.\d+", platform["version"]):
+        raise ValueError("Invalid pioarduino ESP32 platform version")
+    expected = "https://github.com/pioarduino/platform-espressif32/releases/download/" + platform["version"] + "/platform-espressif32.zip"
+    if platform.get("url") != expected:
+        raise ValueError("Pin the ESP32 platform to its pioarduino release URL")
+    return data
+
+
+def core_archive_url(lock: dict) -> str:
+    """Use an immutable commit archive, never a moving branch or PyPI PlatformIO."""
+    return lock["core"]["repository"] + "/archive/" + lock["core"]["revision"] + ".zip"
+
+
+def verify_core(python: Path, lock: dict) -> bool:
+    """Check both the imported fork and pip's immutable-source provenance."""
+    if not python.is_file():
+        return False
+    inspect = """import importlib.metadata, json, platformio
+package = importlib.metadata.distribution('pioarduino')
+print(json.dumps({'title': platformio.__title__, 'version': package.version,
+                  'direct_url': json.loads(package.read_text('direct_url.json') or '{}')}))
+"""
+    result = subprocess.run([str(python), "-c", inspect], capture_output=True, text=True, encoding="utf-8")
+    if result.returncode:
+        return False
+    try:
+        info = json.loads(result.stdout)
+        return (info["title"] == "pioarduino" and info["version"] == lock["core"]["version"]
+                and info["direct_url"]["url"] == core_archive_url(lock))
+    except (ValueError, TypeError, KeyError):
+        return False
+
+
+def install(workspace_root: Path) -> Path:
+    """Create/verify the dedicated environment and return its `pio` executable."""
+    root = Path(workspace_root).resolve(strict=True)
+    lock = load_lock(root)
+    directory = root / ENVIRONMENT
+    # Refuse symlink/junction redirection outside the requested workspace.
+    if not directory.resolve().is_relative_to(root):
+        raise ValueError("The pioarduino environment must stay inside the workspace")
+    scripts = directory / ("Scripts" if os.name == "nt" else "bin")
+    python = scripts / ("python.exe" if os.name == "nt" else "python")
+    pio = scripts / ("pio.exe" if os.name == "nt" else "pio")
+    if not python.is_file():
+        if directory.exists() and any(directory.iterdir()):
+            raise ValueError(f"Incomplete environment at {directory}; choose an empty workspace cache")
+        print(f"Creating pioarduino environment: {directory}", flush=True)
+        venv.EnvBuilder(with_pip=True).create(directory)
+    if not verify_core(python, lock):
+        print(f"Installing pioarduino Core {lock['core']['version']} at {lock['core']['revision']}...", flush=True)
+        subprocess.run([str(python), "-m", "pip", "install", "--no-input", "--disable-pip-version-check",
+                        "--upgrade", core_archive_url(lock)], check=True)
+        if not verify_core(python, lock):
+            raise RuntimeError("The installed pioarduino Core does not match its lock")
+    if not pio.is_file():
+        raise RuntimeError(f"Missing pioarduino CLI: {pio}")
+    print(f"pioarduino ready: {pio}", flush=True)
+    return pio
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--workspace-root", type=Path, default=Path(__file__).resolve().parents[1])
+    args = parser.parse_args()
+    if sys.version_info < (3, 10):
+        parser.error("Python 3.10 or newer is required")
+    try:
+        install(args.workspace_root)
+        return 0
+    except (OSError, ValueError, RuntimeError, subprocess.CalledProcessError) as error:
+        print(f"pioarduino setup: {error}", file=sys.stderr)
+        return 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

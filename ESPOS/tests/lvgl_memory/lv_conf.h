@@ -1,0 +1,10 @@
+#ifndef LV_CONF_H
+#define LV_CONF_H
+#define LV_USE_STDLIB_MALLOC LV_STDLIB_BUILTIN
+#define LV_MEM_SIZE 65536
+#define LV_MEM_POOL_EXPAND_SIZE 0
+#define LV_USE_OS LV_OS_NONE
+#define LV_USE_LOG 1
+#define LV_LOG_LEVEL LV_LOG_LEVEL_WARN
+#define LV_USE_SDL 0
+#endif

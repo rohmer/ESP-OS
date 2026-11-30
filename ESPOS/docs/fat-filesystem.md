@@ -31,7 +31,8 @@ The library checkbox makes the API available. Project Creator's **FAT FS** tab
 can additionally generate a partition table and mount helper from the selected
 backend settings, as described below. The **Library only** setting keeps the
 application in charge of all device configuration. Configured storage mounts
-automatically before `app_main`, with formatting disabled. Grasp is not required: the wrapper uses fixed storage and owns
+automatically through the startup graph (or the legacy pre-`app_main` wrapper),
+with formatting disabled. The FAT adapter itself does not require Grasp: it uses fixed storage and owns
 no dynamic allocation. SDK/FatFs/driver allocations keep the SDK's native
 allocation and release contracts.
 
@@ -60,7 +61,7 @@ default is 512 KiB. `partitions.fat.csv` appends a `data,fat` partition after th
 existing partitions, retaining their offsets and sizes. The generator rejects
 layouts that exceed its configured flash capacity; it does not enlarge the
 flash setting or shrink an application partition. This table is used by both
-ESP-IDF and PlatformIO. A changed layout must be deployed with the firmware;
+ESP-IDF. A changed layout must be deployed with the firmware;
 moving/resizing storage does not migrate its contents. With no host content
 directory selected, uploads leave the FAT partition's existing bytes untouched.
 
@@ -158,8 +159,8 @@ file's directory. CLI generation accepts `--fat-content-directory PATH` and
 `--no-fat-content` to clear it. The GUI remembers the directory across launches.
 
 The build uses ESP-IDF's `fatfs_create_spiflash_image(... FLASH_IN_PROJECT)`
-with native wear leveling. PlatformIO exports include a setup bridge that runs
-the same CMake image target and adds its image to the upload list. QEMU combines
+with native wear leveling. The SDK builds the image and includes it in its
+flash manifest for upload. QEMU combines
 the image using the SDK flash manifest. See the SDK's
 [image generation reference](https://docs.espressif.com/projects/esp-idf/en/v6.1/esp32/api-reference/storage/fatfs.html#fatfs-partition-generator).
 
@@ -188,14 +189,15 @@ projects wire it into `main` automatically. A custom application component that
 uses this header should add `espos_fat_storage` to its `REQUIRES`.
 
 When FAT is enabled and an internal-flash, SDMMC or SDSPI backend is configured,
-ESP-OS attempts to mount it once before calling the application's `app_main`.
-This runs in the SDK main task after FreeRTOS and the SDK services are ready,
-and applies to minimal/full projects and custom application entry points.
+the built-in Minimal/Full [Aspect startup graph](startup.md) mounts it after
+SDK/cron readiness, before starting dependent services. Custom entry points that
+do not opt into Aspect retain the SDK-main-task pre-`app_main` mount wrapper.
 Library-only and disabled FAT configurations have no automatic mount.
 
 The boot mount always disables formatting. Success logs the mount path;
-failure logs the native error and continues into the application with the volume
-unmounted. Check `volume().mounted()` before file access. Blank/unformatted media,
+failure logs the native error. In the managed graph it fails startup and blocks
+dependent services; legacy custom wrappers continue into the application with
+the volume unmounted. Check `volume().mounted()` before file access. Blank/unformatted media,
 an absent SD card or a wrong partition layout require application recovery;
 boot does not erase files or format media to hide the failure. Uploaded content
 images are already formatted on the host and mount directly. As with any native
@@ -205,7 +207,7 @@ Existing generated projects need **Regenerate project**, rebuild and upload to
 receive this behavior. Application source is preserved. Projects with a locally
 modified configuration generator or trace startup implementation must merge
 startup support before regeneration can enable it. The generated FAT startup
-hook cooperates with tracing so both run before `app_main`.
+hook cooperates with tracing and defers to Aspect for managed entry points.
 
 ```cpp
 #include <espos_fat_storage.h>

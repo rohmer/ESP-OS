@@ -1,0 +1,63 @@
+#!/usr/bin/env python3
+"""Provide ESPOS's YAML dependency in pioarduino's dedicated IDF environment."""
+import importlib
+import subprocess
+import sys
+from pathlib import Path
+
+
+def prepare_keyboard(yaml):
+    project = Path(__file__).resolve().parents[2]
+    if not (project / "tools/advanced_keyboard_dependency.cmake").is_file():
+        return 0  # Earlier source packages do not use the external dependency.
+    try:
+        with (project / "espos.yaml").open(encoding="utf-8") as stream:
+            document = yaml.safe_load(stream)
+        if not isinstance(document, dict):
+            raise ValueError("espos.yaml must contain a mapping")
+        profile = document.get("espos", {})
+        display = document.get("lvgl", {})
+        if not isinstance(profile, dict) or not isinstance(display, dict):
+            raise ValueError("espos and lvgl must contain mappings")
+        selected_profile = profile.get("profile", "full")
+        enabled = display.get("enabled", False)
+        if selected_profile not in ("minimal", "full") or type(enabled) is not bool:
+            raise ValueError("Invalid firmware profile or LVGL enabled setting")
+        if selected_profile == "minimal" and enabled:
+            raise ValueError("LVGL requires the full profile")
+        if selected_profile == "full" or enabled:
+            subprocess.check_call([sys.executable, str(project / "tools/setup_advanced_keyboard.py"),
+                                   "--project-root", str(project), "--kind", "espos", "--init"])
+        return 0
+    except (OSError, ValueError, yaml.YAMLError, subprocess.CalledProcessError) as error:
+        print("Cannot prepare the pinned AdvancedKeyboard dependency: " + str(error), file=sys.stderr)
+        return 1
+
+
+def main():
+    try:
+        import yaml
+        return prepare_keyboard(yaml)
+    except ImportError:
+        pass
+    print("Installing ESPOS configuration dependency PyYAML 6.0.3 in the pioarduino IDF environment...", flush=True)
+    try:
+        try:
+            import pip
+        except ImportError:
+            subprocess.check_call([sys.executable, "-m", "ensurepip", "--upgrade"])
+        subprocess.check_call([
+            sys.executable, "-m", "pip", "install", "--no-input",
+            "--disable-pip-version-check", "PyYAML==6.0.3",
+        ])
+        importlib.invalidate_caches()
+        import yaml
+    except (ImportError, OSError, subprocess.CalledProcessError) as error:
+        print("Cannot prepare the ESPOS YAML dependency: " + str(error), file=sys.stderr)
+        print('Install it in this environment with: "' + sys.executable + '" -m pip install PyYAML==6.0.3', file=sys.stderr)
+        return 1
+    return prepare_keyboard(yaml)
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

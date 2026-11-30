@@ -141,6 +141,52 @@ lvgl:
   enabled: true
 ```
 
-Run `idf.py build` after editing the YAML. When enabled, CMake fetches the pinned LVGL v9.6.0 archive into the build directory and ESP-IDF builds it as the `lvgl` component. Code in `main` can include `lvgl.h` and guard LVGL-specific code with `#ifdef ESPOS_USE_LVGL`. Other components that use LVGL declare it as a dependency. Display and input drivers and LVGL initialization are configured by the application. [LVGL v9.6.0](https://github.com/lvgl/lvgl/releases/tag/v9.6.0)
+Run `idf.py build` after editing the YAML. CMake fetches the pinned [LVGL v9.6.0](https://github.com/lvgl/lvgl/releases/tag/v9.6.0)
+archive and ESP-IDF builds its `lvgl` component. Code in `main` can include
+`lvgl.h` and guard LVGL-specific code with `#ifdef ESPOS_USE_LVGL`. Other
+components declare LVGL as a dependency.
+
+The `board` field selects the physical display independently of the processor:
+
+| Board | Target | Physical resolution |
+| --- | --- | --- |
+| `automatic` (default) | Any | CrowPanel P4 on ESP32-P4; application-supplied port elsewhere |
+| `custom` | Any | Application-supplied display/input port |
+| `crowpanel_p4` | `esp32p4` | 1024×600 CrowPanel Advanced 9-inch |
+| `crowpanel_advance_7_s3` | `esp32s3` | 800×480 CrowPanel Advance 7-inch |
+
+For the ESP32-S3 CrowPanel Advance 7-inch board:
+
+```yaml
+lvgl:
+  enabled: true
+  board: crowpanel_advance_7_s3
+  width: 800
+  height: 480
+  rotation: 0
+  buffer_lines: 40
+  double_buffer: true
+```
+
+Its preset defaults to these dimensions and buffers when the fields are omitted.
+The board port follows [Elecrow's revisioned example](https://github.com/Elecrow-RD/CrowPanel-Advance-7-HMI-ESP32-S3-AI-Powered-IPS-Touch-Screen-800x480/tree/master/example/V1.3_and_V1.4_and_V1.5/Arduino/lesson-03/BigInch_LVGL)
+with LovyanGFX RGB output and native ESP-IDF I2C touch/backlight control. It owns
+I2C0 on SDA15/SCL16 before sensor startup. One additional configured I2C bus is
+available; its pins and active FAT SD-card pins must not overlap the display,
+touch or wake signals. The fixed board profiles reject mismatched processors
+and resolutions.
+
+`width` and `height` are physical pixels, each 64..4096. `rotation` accepts 0,
+90, 180 or 270 degrees and changes the logical orientation without swapping the
+physical panel dimensions. `buffer_lines` is 1..128 and cannot exceed `height`;
+`double_buffer` is a boolean. Partial RGB565 buffers consume two bytes per pixel
+per buffer, so reducing the line count reduces internal RAM use. The existing
+automatic/custom/P4 defaults remain 1024×600, rotation 0, 16 lines and one buffer.
+Display readiness and the early boot screen use the selected board settings.
+
+The generator writes `build/generated/espos_lvgl_config.h` for firmware and
+`ESPOS_LVGL_BOARD` in `espos_components.cmake` for component selection. QEMU uses
+its separate custom 800×480 virtual display configuration; preparation leaves
+the physical board YAML and SDK settings untouched.
 
 Set `enabled: false` or omit `lvgl` to skip the LVGL download and build. This is the default.

@@ -1,0 +1,7 @@
+cmake_minimum_required(VERSION 3.22)
+project(DiagnosticsTests LANGUAGES CXX)
+enable_testing()
+add_subdirectory(../../components/diagnostics diagnostics)
+add_executable(diagnostics_tests Main.cpp)
+target_link_libraries(diagnostics_tests PRIVATE diagnostics)
+add_test(NAME diagnostics_policies COMMAND diagnostics_tests)

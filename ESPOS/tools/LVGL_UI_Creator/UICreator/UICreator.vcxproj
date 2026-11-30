@@ -365,19 +365,19 @@
     </Link>
   </ItemDefinitionGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
-  <Target Name="BuildNativeConverterLibraries" BeforeTargets="ClCompile">
+  <Target Name="BuildNativeConverterLibraries" Condition="'$(ESPOSUseGitHubUIDesigner)'!='true'" BeforeTargets="ClCompile">
     <Exec Command="&quot;$(SystemRoot)\System32\WindowsPowerShell\v1.0\powershell.exe&quot; -NoProfile -ExecutionPolicy Bypass -File &quot;$(ProjectDir)..\Packaging\BuildVisualStudioConverters.ps1&quot; -Architecture $(UICreatorNativeConverterArchitecture) -Configuration $(Configuration) -VisualStudioRoot &quot;$(VSInstallDir).&quot; -ToolsVersion &quot;$(VCToolsVersion)&quot; -CMakeExecutable &quot;$(UICreatorNativeCMakeExecutable)&quot;" />
   </Target>
-  <Target Name="BundleProjectCreator" AfterTargets="Build">
+  <Target Name="BundleProjectCreator" Condition="'$(ESPOSUseGitHubUIDesigner)'!='true'" AfterTargets="Build">
     <Exec Command="&quot;$(SystemRoot)\System32\WindowsPowerShell\v1.0\powershell.exe&quot; -NoProfile -ExecutionPolicy Bypass -File &quot;$(ProjectDir)ProjectCreator\BundleProjectCreator.ps1&quot; -OutputDirectory &quot;$(TargetDir).&quot;" />
   </Target>
-  <Target Name="CopyNativeRuntimeLibraries" AfterTargets="Build">
+  <Target Name="CopyNativeRuntimeLibraries" Condition="'$(ESPOSUseGitHubUIDesigner)'!='true'" AfterTargets="Build">
     <ItemGroup><NativeRuntime Include="$(SolutionDir)$(Platform)\$(Configuration)\SDL3.dll" /></ItemGroup>
     <Copy SourceFiles="@(NativeRuntime)" DestinationFolder="$(TargetDir)" SkipUnchangedFiles="true" />
   </Target>
   <ImportGroup Label="ExtensionTargets">
   </ImportGroup>
-  <Target Name="BundleLanguageModels" AfterTargets="Build">
+  <Target Name="BundleLanguageModels" Condition="'$(ESPOSUseGitHubUIDesigner)'!='true'" AfterTargets="Build">
     <ItemGroup>
       <LanguageModelWords Include="$(ProjectDir)LanguageModels\wordlists\*" />
       <LanguageModelExamples Include="$(ProjectDir)LanguageModels\examples\*" />
@@ -392,13 +392,13 @@
     <Copy SourceFiles="@(BundledTrieFiles)" DestinationFolder="$(TargetDir)language-models\bundled" SkipUnchangedFiles="true" />
     <Copy SourceFiles="@(BundledTrieNotices)" DestinationFolder="$(TargetDir)language-models\bundled" SkipUnchangedFiles="true" />
   </Target>
-  <Target Name="BundleBuiltinFonts" AfterTargets="Build">
+  <Target Name="BundleBuiltinFonts" Condition="'$(ESPOSUseGitHubUIDesigner)'!='true'" AfterTargets="Build">
     <ItemGroup><BuiltinFontFiles Include="$(ProjectDir)Fonts\builtin\**\*" /></ItemGroup>
     <MakeDir Directories="$(TargetDir)fonts\builtin" />
     <Copy SourceFiles="@(BuiltinFontFiles)" DestinationFiles="@(BuiltinFontFiles->'$(TargetDir)fonts\builtin\%(RecursiveDir)%(Filename)%(Extension)')" SkipUnchangedFiles="true" />
   </Target>
   <ItemGroup><None Include="Fonts\builtin\**\*" /></ItemGroup>
-  <Target Name="BundleFigmaPlugin" AfterTargets="Build">
+  <Target Name="BundleFigmaPlugin" Condition="'$(ESPOSUseGitHubUIDesigner)'!='true'" AfterTargets="Build">
     <ItemGroup>
       <FigmaPluginFiles Include="$(ProjectDir)..\Integrations\Figma\*" />
     </ItemGroup>
@@ -445,4 +445,5 @@
     <ClInclude Include="Utils\ObjectIcons.h" />
     <ClInclude Include="Utils\NativeFileDialogUI.h" />
   </ItemGroup>
+  <Import Project="..\ESPOSBundle\VisualStudio.targets" Condition="Exists('..\ESPOSBundle\VisualStudio.targets')" />
 </Project>

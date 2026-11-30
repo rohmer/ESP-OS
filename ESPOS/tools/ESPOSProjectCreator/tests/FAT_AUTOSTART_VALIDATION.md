@@ -1,5 +1,9 @@
 # Configured FAT startup validation
 
+This is a historical validation record. The alternate build integration noted
+below has since been removed. Current builds, uploads and reproduction use
+ESP-IDF directly; see [native FAT SDK checks](fat_storage_sdk/README.md).
+
 Validated on Windows and Linux on 2026-11-26 with ESP-IDF 6.1.
 Configured internal flash, SDMMC and SDSPI generate a startup component that
 mounts with formatting disabled before application `app_main`. Disabled and

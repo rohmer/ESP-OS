@@ -1,0 +1,3 @@
+#include "resource.h"
+
+IDI_ESPOS_PROJECT_CREATOR ICON "espos-project-creator.ico"

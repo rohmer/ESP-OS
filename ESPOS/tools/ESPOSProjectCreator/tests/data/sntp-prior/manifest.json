@@ -1,0 +1,68 @@
+[
+  {
+    "path": "CMakeLists.txt",
+    "sha256": "2e4be0a8dbbe5a59725f675480558ea7e08a0688699ef0dd26e4d57106da5b37",
+    "lf": "fa319be484218378",
+    "crlf": "eee5020e31a30ca9"
+  },
+  {
+    "path": "main/CMakeLists.txt",
+    "sha256": "a9ac78056dd12b3144e4bb250d74a7d826eb4c2bdca59f4ae3e7139acd37ee31",
+    "lf": "72098450e138060c",
+    "crlf": "3661953fe6a29e5a"
+  },
+  {
+    "path": "tools/python/espos_config.py",
+    "sha256": "0d5f88f8fef520d8b9ca26b3ab65528b39fb772d84844397e03dc116bbf01886",
+    "lf": "fd852abc3d631cd3",
+    "crlf": "f95cbc4a295ef072"
+  },
+  {
+    "path": "main/Startup.cpp",
+    "sha256": "3bd781d1d197e74deccdfe49579cedab146c4889efe1fc68a1860e1352ea8d9d",
+    "lf": "5c54fed5c13be7ab",
+    "crlf": "cec551f9cedad33f"
+  },
+  {
+    "path": "main/StartupPlan.h",
+    "sha256": "e5f18f25ef630d9b0f0bbf63e574e290a5def9623d878187f4cba888594f3644",
+    "lf": "7b9ab4d51ea02266",
+    "crlf": "1d01897d3155889f"
+  },
+  {
+    "path": "main/StartupPlan.cpp",
+    "sha256": "d06817d7f34faec8dae9f9a3cf8590f27b70d367b17cb9a43afd031da01a7a0f",
+    "lf": "9ce61b3c0b40b182",
+    "crlf": "b622987b243ca767"
+  },
+  {
+    "path": "main/Startup.h",
+    "sha256": "6dafbdc8a92d1a0f101f35a2732503bf73aa4aca2adb71cae4ad9453cbe670a8",
+    "lf": "13e5430a3976ab44",
+    "crlf": "97dd3829ea0836a9"
+  },
+  {
+    "path": "main/StartupProgress.h",
+    "sha256": "0552a317f3188c5aad5f4f9649cb2854c7957ad89acff9e162d18d468323c89d",
+    "lf": "c202ef71f7ce102f",
+    "crlf": "9857e6282ff0c8a7"
+  },
+  {
+    "path": "main/StartupProgress.cpp",
+    "sha256": "c4390c261d7dc375a45f59e110d8b80f05bb4ae6aded84c22f4087bac86829aa",
+    "lf": "7cd71b96e7c1b1ea",
+    "crlf": "c41929760922e76b"
+  },
+  {
+    "path": "main/WifiStartup.h",
+    "sha256": "c4552478751e6754bc3df5661e1923ba7d7199c458f1b31813397422e604c6ee",
+    "lf": "6119cc196e1ecd72",
+    "crlf": "b78017e802dd01b0"
+  },
+  {
+    "path": "main/OOBE_AP.cpp",
+    "sha256": "c4cc2088c1661c71e011e6e0662dff88289d2ac7839485012bf3d8893080d6ce",
+    "lf": "7332328c533799f0",
+    "crlf": "53caedfc9f70d42f"
+  }
+]

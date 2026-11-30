@@ -1,0 +1,9 @@
+espos: {name: startup-fat, profile: minimal}
+wifi: {enabled: false}
+libraries: {fat_filesystem: true}
+fat_filesystem:
+  backend: internal_flash
+  mount_path: /fat
+  partition_label: storage
+  partition_size_kib: 512
+  content_directory: fat-content

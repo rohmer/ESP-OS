@@ -33,6 +33,9 @@
 #define LV_USE_TABVIEW 1
 #define LV_USE_MSGBOX 1
 #define LV_USE_SNAPSHOT 1
+#define LV_USE_IMAGE 1
+// Desktop preview only. Firmware logos are converted to flash pixels at build.
+#define LV_USE_LODEPNG 1
 #define LV_USE_SVG 0
 #define LV_USE_THORVG_INTERNAL 0
 #define LV_USE_THORVG_EXTERNAL 0

@@ -1,0 +1,181 @@
+{
+  "version": 1,
+  "repositories": {
+    "amqp": {
+      "url": "https://github.com/rohmer/ESP-OS-AMQP.git",
+      "commit": "312dbbd865e9949c468ccafca2b591e36cafbd39"
+    },
+    "app_state": {
+      "url": "https://github.com/rohmer/ESP-OS-AppState.git",
+      "commit": "963b55b7eabe58bc47e0044f0270ee861bb92e0f"
+    },
+    "aspect": {
+      "url": "https://github.com/rohmer/ESP-OS-Aspect.git",
+      "commit": "18f0faa8f933c6a459df5a6e5b8d64f53270ca2c"
+    },
+    "coap": {
+      "url": "https://github.com/rohmer/ESP-OS-CoAP.git",
+      "commit": "c4247f66c8abfb2968222f30135d581e6724328d"
+    },
+    "cron_scheduler": {
+      "url": "https://github.com/rohmer/ESP-OS-CronScheduler.git",
+      "commit": "7b4707837e572b5c2a674bfa3d351e2321d3335f"
+    },
+    "ddns": {
+      "url": "https://github.com/rohmer/ESP-OS-DDNS.git",
+      "commit": "243f65e4a1ab52843ed34c706e7430ce5699bc26"
+    },
+    "dds": {
+      "url": "https://github.com/rohmer/ESP-OS-DDS.git",
+      "commit": "1cf171661b0360514ca8944622ed1477571ed248"
+    },
+    "diagnostics": {
+      "url": "https://github.com/rohmer/ESP-OS-Diagnostics.git",
+      "commit": "c1159ffc004ae72e91255bb408125c994a52cd6b"
+    },
+    "esphome_api": {
+      "url": "https://github.com/rohmer/ESP-OS-ESPHomeAPI.git",
+      "commit": "6eea06e52f71c4c0207cf079cd15ead02b7d78bc"
+    },
+    "espos_trace": {
+      "url": "https://github.com/rohmer/ESP-OS-Trace.git",
+      "commit": "5c60628bc4770c7cb2eb90b04d97f374b2556aae"
+    },
+    "fat_filesystem": {
+      "url": "https://github.com/rohmer/ESP-OS-FatFS.git",
+      "commit": "528c57ebce5cfd26ecdaa9294a32ab6fbfb8b6ce"
+    },
+    "grasp": {
+      "url": "https://github.com/rohmer/ESP-OS-Grasp.git",
+      "commit": "f12eabc1c0e7e6f57eea7bb767d563d724fc47f5"
+    },
+    "http_service": {
+      "url": "https://github.com/rohmer/ESP-OS-HTTP.git",
+      "commit": "f457fa58bc9360c53e93514c6fbed200702aa0d9"
+    },
+    "lovyangfx": {
+      "url": "https://github.com/rohmer/ESP-OS-LovyanGFX.git",
+      "commit": "fe0d0f2988d40c472707486c6d51a38be4fe6d2f"
+    },
+    "lwm2m": {
+      "url": "https://github.com/rohmer/ESP-OS-LwM2M.git",
+      "commit": "83baa70ff5721b9bdefffb2b9d9593ac0a86ad8b"
+    },
+    "mdns_service": {
+      "url": "https://github.com/rohmer/ESP-OS-mDNS.git",
+      "commit": "62ccf8473339dc673ace75d66417e07f4edb640c"
+    },
+    "mqtt": {
+      "url": "https://github.com/rohmer/ESP-OS-MQTT.git",
+      "commit": "edfd12f7ca7050d12443a2d5b77c1d7407ae3676"
+    },
+    "mqtt_agent": {
+      "url": "https://github.com/rohmer/ESP-OS-MQTTAgent.git",
+      "commit": "5132d300ae5c04f9bb2cc7339b9c816028f98f0a"
+    },
+    "mqtt_outbox": {
+      "url": "https://github.com/rohmer/ESP-OS-MQTTOutbox.git",
+      "commit": "60156031ff25afca65951d1142f650ba815a4454"
+    },
+    "ota_manager": {
+      "url": "https://github.com/rohmer/ESP-OS-OTA.git",
+      "commit": "d1d9327014aa85ac1384aa61287f140d7b460582"
+    },
+    "p4_framebuffer": {
+      "url": "https://github.com/rohmer/ESP-OS-P4Framebuffer.git",
+      "commit": "80bd36d132410f8d942978d3e7acf2275dcd6eb3"
+    },
+    "runtime_settings": {
+      "url": "https://github.com/rohmer/ESP-OS-RuntimeSettings.git",
+      "commit": "3c0a0d7a0335dbf1a8b0d8773e79b6e3245f87ed"
+    },
+    "sntp": {
+      "url": "https://github.com/rohmer/ESP-OS-SNTP.git",
+      "commit": "cde3b27dff1a88fe7459c8e48018b1e2b7103259"
+    },
+    "task_scheduler": {
+      "url": "https://github.com/rohmer/ESP-OS-TaskScheduler.git",
+      "commit": "c87718ec4a718f862f6bea9b2a51b26415f03549"
+    },
+    "upnp": {
+      "url": "https://github.com/rohmer/ESP-OS-UPnP.git",
+      "commit": "32fb2e270b59915c1968de9eec57dd2a5817f2e8"
+    },
+    "vault": {
+      "url": "https://github.com/rohmer/ESP-OS-Vault.git",
+      "commit": "7fe9bee86e8161c575da79dcfb65b7b34e4e8243"
+    },
+    "websocket": {
+      "url": "https://github.com/rohmer/ESP-OS-WebSocket.git",
+      "commit": "c0cbdba64a2e405d5fba2b47d1b4666d159c64a8"
+    },
+    "driver_adc": {
+      "url": "https://github.com/rohmer/ESP-OS-ADC.git",
+      "commit": "4d8970227f0761305ac08476d92959e90822ddbe"
+    },
+    "driver_dac": {
+      "url": "https://github.com/rohmer/ESP-OS-DAC.git",
+      "commit": "39ac76ad248f8969358779526aa95a2b38b19585"
+    },
+    "driver_gpio": {
+      "url": "https://github.com/rohmer/ESP-OS-GPIO.git",
+      "commit": "55907c5d1e65866b8529a6d5dc006ecec6e00572"
+    },
+    "driver_gptimer": {
+      "url": "https://github.com/rohmer/ESP-OS-GPTimer.git",
+      "commit": "ce4370439ac0b40c3216f86cf337fa82b4ae6cab"
+    },
+    "driver_bme680": {
+      "url": "https://github.com/rohmer/ESP-OS-BME680.git",
+      "commit": "9d12fb8ead57fa066541bc376c6ba2c5a91ec02b"
+    },
+    "driver_i2c": {
+      "url": "https://github.com/rohmer/ESP-OS-I2C.git",
+      "commit": "77a59f1476a8c49146e390778cbd7d0cd718bd68"
+    },
+    "driver_sht4x": {
+      "url": "https://github.com/rohmer/ESP-OS-SHT4x.git",
+      "commit": "0635bcfc4df22360ab76f4f08597b65184a7539f"
+    },
+    "driver_sparkfun_gnss": {
+      "url": "https://github.com/rohmer/ESP-OS-SparkFunGNSS.git",
+      "commit": "e26debecb1361d20c350bc66adde394852894b9d"
+    },
+    "driver_i2s": {
+      "url": "https://github.com/rohmer/ESP-OS-I2S.git",
+      "commit": "cef3b3f2d7d82084ed0e36b3a7d71ae8d33f8309"
+    },
+    "driver_ledc": {
+      "url": "https://github.com/rohmer/ESP-OS-LEDC.git",
+      "commit": "16fa6eb70ece9610e6fc1dd7309adbd1f7c02336"
+    },
+    "driver_pcnt": {
+      "url": "https://github.com/rohmer/ESP-OS-PCNT.git",
+      "commit": "407c30647695a9297e7ffedb64e635463730b643"
+    },
+    "driver_rmt": {
+      "url": "https://github.com/rohmer/ESP-OS-RMT.git",
+      "commit": "d0973eb1e0b11900e758ab9dc893deac38f4a02b"
+    },
+    "driver_spi": {
+      "url": "https://github.com/rohmer/ESP-OS-SPI.git",
+      "commit": "df92197cced3197defcdb31db4a8aaf5e29e5866"
+    },
+    "driver_twai_controller": {
+      "url": "https://github.com/rohmer/ESP-OS-TWAIController.git",
+      "commit": "b9b0444259af1716051af2435f4765ad835ce561"
+    },
+    "driver_twai": {
+      "url": "https://github.com/rohmer/ESP-OS-TWAI.git",
+      "commit": "ed0bc111eec9cb33fe59259569b922ff0c55a819"
+    },
+    "driver_uart": {
+      "url": "https://github.com/rohmer/ESP-OS-UART.git",
+      "commit": "28a0d72a1134f77f663898238345287692a33202"
+    },
+    "driver_core": {
+      "url": "https://github.com/rohmer/ESP-OS-DriverCore.git",
+      "commit": "09b5141f5fd21d84754264a1465c3cd96cff16c9"
+    }
+  }
+}

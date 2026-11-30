@@ -57,7 +57,7 @@ body and property metadata independently of subsequent polls.
 
 The demo bounds frame storage at 8 KiB per RX/TX buffer and message/event bodies
 at 16 KiB. TLS, networking, and the SDK own additional memory outside these
-budgets. `grasp` places control/frame storage in internal RAM and prefers PSRAM
+budgets. Grasp places control/frame storage in internal RAM and prefers PSRAM
 for message bodies when available, with checked internal fallback.
 The defaults reserve a 1500 KiB application partition for the networking/TLS build;
 adjust the flash size and partition table for your board when needed.

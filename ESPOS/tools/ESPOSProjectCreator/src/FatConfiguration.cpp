@@ -1,4 +1,5 @@
 #include "FatConfiguration.h"
+#include "LvglConfiguration.h"
 #include "FatStorageTargets.h"
 
 #include <algorithm>
@@ -185,7 +186,8 @@ std::string fat_partition_table(const Options& options)
     if (!flash_storage(options)) return {};
     std::string contents;
     if (options.profile == Profile::Full) {
-        const auto path = options.source_root / (options.board == Board::CrowPanelP4 ? "partitions.crowpanel.csv" : "partitions.ngram.csv");
+        const auto path = options.source_root / (advance7_display(options) ? "partitions.crowpanel-advance7.csv" :
+            options.board == Board::CrowPanelP4 ? "partitions.crowpanel.csv" : "partitions.ngram.csv");
         std::ifstream input(path, std::ios::binary);
         if (!input) throw std::invalid_argument("Cannot read base partition table: " + path.u8string());
         contents.assign(std::istreambuf_iterator<char>(input), {});
@@ -198,7 +200,10 @@ std::string fat_partition_table(const Options& options)
     std::istringstream input(contents);
     std::uint64_t cursor = 0x9000, highest = cursor;
     bool application = false;
-    const std::uint64_t capacity = options.board == Board::CrowPanelP4 ? 16 * 1048576 : 2 * 1048576;
+    const bool service_layout=options.ota_manager || (options.diagnostics && options.diagnostics_core_dump);
+    const auto flash_mib=service_layout ? (options.ota_flash_capacity_mib ? options.ota_flash_capacity_mib : (options.board==Board::CrowPanelP4 || advance7_display(options) ? 16u:4u)) :
+        (options.board == Board::CrowPanelP4 || advance7_display(options) ? 16u : options.profile == Profile::Full ? 4u : 2u);
+    const std::uint64_t capacity = flash_mib * std::uint64_t{1048576};
     for (std::string line; std::getline(input, line);) {
         line = trim(line.substr(0, line.find('#')));
         if (line.empty()) continue;

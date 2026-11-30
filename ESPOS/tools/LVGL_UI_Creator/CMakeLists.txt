@@ -1,4 +1,11 @@
 cmake_minimum_required(VERSION 3.24)
+# ESPOS consumes the maintained GitHub editor through its build/deployment
+# adapter. Keep this historical source snapshot available for explicit recovery.
+option(UICREATOR_ESPOS_GITHUB_SOURCE "Build the GitHub UI Designer and refresh the ESPOS runtime" ${CMAKE_HOST_WIN32})
+if(UICREATOR_ESPOS_GITHUB_SOURCE)
+    include("${CMAKE_CURRENT_SOURCE_DIR}/ESPOSBundle/CMakeLists.txt")
+    return()
+endif()
 include("${CMAKE_CURRENT_SOURCE_DIR}/Packaging/WindowsArchitectures.cmake")
 project(LVGL_UI_Creator VERSION 0.9.2 LANGUAGES C CXX)
 uicreator_validate_windows_architecture()

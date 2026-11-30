@@ -1,0 +1,5 @@
+boot_screen:
+  title: "ESP-OS"
+  logo: ""
+  colors:
+    background: "#091722"

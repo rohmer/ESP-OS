@@ -398,6 +398,7 @@ MigrationBackup/
 !/3rdParty/SDL3/src/hidapi/dist/
 !/3rdParty/SDL3/src/hidapi/dist/hidapi.podspec
 
-# Rebuilt from the bundled source; retain scripts and licenses alongside them.
+# Rebuilt from GitHub; retain the ESPOS adapter scripts and licenses.
 /ESPOSBundle/runtime/
 /ESPOSBundle/helpers/
+/ESPOSBundle/**/__pycache__/

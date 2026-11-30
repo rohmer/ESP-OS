@@ -191,6 +191,13 @@ class FatStorageConfigurationTests(unittest.TestCase):
                 self.assertIn("WHOLE_ARCHIVE TRUE", cmake)
                 self.assertIn('"-Wl,--wrap=app_main"', cmake)
                 self.assertIn('"espos_fat_startup.cpp"', cmake)
+                self.assertIn('extern "C" esp_err_t espos_fat_storage_start()', source)
+                self.assertIn('extern "C" bool espos_fat_storage_ready()', source)
+                implementation = (output / "espos_fat_storage/espos_fat_storage.cpp").read_text()
+                self.assertIn('extern "C" esp_err_t espos_fat_storage_stop()', implementation)
+                self.assertIn("return result;", source)
+                self.assertIn("espos_startup_uses_aspect", wrapper)
+                self.assertIn("if (!managed) espos_fat_storage_startup();", wrapper)
 
     def test_cli_target_selection_prevents_wrong_target_build(self):
         import yaml
