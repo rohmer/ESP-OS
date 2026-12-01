@@ -2123,6 +2123,66 @@ bool load_lvgl_configuration(const fs::path& project_directory, Options& options
     } catch (const std::exception&) { return false; }
 }
 
+Options load_project_options(const fs::path& project_directory, const Options& defaults)
+{
+    const auto directory = fs::canonical(project_directory);
+    if (!fs::is_directory(directory)) throw std::invalid_argument("Select an existing ESPOS Project Creator project directory.");
+    for (const auto* name : {"project.json", "CMakeLists.txt", "CMakePresets.json", "espos.yaml"}) {
+        project_path(directory, name);
+        if (!fs::is_regular_file(directory / name))
+            throw std::invalid_argument(std::string("Cannot load project: missing ") + name + ".");
+    }
+    const auto metadata = project_metadata(directory / "project.json");
+    const auto field = [&](const char* key) {
+        const auto found = metadata.find(quoted(key));
+        return found == metadata.end() ? std::string{} : found->second;
+    };
+    if (field("format") != "1" || field("generator") != quoted("ESPOS Project Creator") ||
+        (!field("build_system").empty() && field("build_system") != quoted("esp-idf")))
+        throw std::invalid_argument("Only native ESPOS Project Creator projects can be loaded.");
+
+    Options loaded;
+    loaded.source_root = defaults.source_root;
+    loaded.project_name = decoded_json_string(field("name"));
+    if (!valid_name(loaded.project_name) || directory.filename() != fs::u8path(loaded.project_name))
+        throw std::invalid_argument("The project directory must match the name recorded in project.json.");
+    loaded.output_parent = directory.parent_path();
+    loaded.board = board_for_target(decoded_json_string(field("target")));
+    const auto profile = decoded_json_string(field("profile"));
+    if (profile != "minimal" && profile != "full") throw std::invalid_argument("Invalid saved project profile.");
+    loaded.profile = profile == "minimal" ? Profile::Minimal : Profile::Full;
+    const auto boolean = [&](const char* name, bool& value, bool required = false) {
+        const auto raw = field(name);
+        if (raw.empty() && !required) return;
+        if (raw != "true" && raw != "false") throw std::invalid_argument(std::string("Invalid saved project setting: ") + name + ".");
+        value = raw == "true";
+    };
+    boolean("wifi", loaded.wifi, true);
+    boolean("lvgl", loaded.lvgl, true);
+    for (const auto& library : libraries) boolean(library.name, loaded.*library.enabled);
+    boolean("trace_enabled", loaded.trace_enabled);
+    boolean("trace_stream", loaded.trace_stream);
+    const auto buffer = field("trace_buffer_events");
+    if (!buffer.empty()) {
+        const auto parsed = std::from_chars(buffer.data(), buffer.data() + buffer.size(), loaded.trace_buffer_events);
+        if (parsed.ec != std::errc{} || parsed.ptr != buffer.data() + buffer.size() ||
+            loaded.trace_buffer_events < 128 || loaded.trace_buffer_events > 4096)
+            throw std::invalid_argument("Invalid saved project trace buffer size.");
+    }
+    const std::pair<const char*, bool (*)(const fs::path&, Options&)> sections[] = {
+        {"FAT filesystem", load_fat_configuration}, {"boot screen", load_boot_configuration},
+        {"SNTP", load_sntp_configuration}, {"network services", load_network_services_configuration},
+        {"services", load_service_configuration}, {"LVGL", load_lvgl_configuration}
+    };
+    for (const auto& section : sections)
+        if (!section.second(directory, loaded))
+            throw std::invalid_argument(std::string("Invalid saved project ") + section.first + " settings.");
+    if (!load_mqtt_configuration(directory, loaded)) throw std::invalid_argument("Invalid saved project MQTT settings or private credential file.");
+    if (loaded.lvgl && loaded.profile != Profile::Full) throw std::invalid_argument("Saved LVGL configuration requires the full profile.");
+    if (loaded.wifi && !target_info(loaded.board).wifi) throw std::invalid_argument("Saved Wi-Fi configuration requires a Wi-Fi capable target.");
+    return loaded;
+}
+
 std::string validate_regeneration(const Options& options)
 {
     if (const auto problem = validate_options(options, true); !problem.empty()) return problem;

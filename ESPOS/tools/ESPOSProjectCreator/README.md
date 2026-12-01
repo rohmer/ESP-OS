@@ -375,6 +375,16 @@ For command-line updates, use `--regenerate` with the same `--source`, `--output
 and `--name` arguments and the desired feature options. `--generate` continues
 to create new projects only.
 
+Use `--load-project DIR` to restore an existing project's settings before
+opening the GUI or regenerating it. For example, `ESPOSProjectCreator
+--source C:/src/ESPOS --load-project C:/projects/my_espos --show-libraries`
+opens that project's library selections. Add `--regenerate` for a command-line
+update. Explicit feature options override the loaded settings regardless of
+their position in the command. Loading itself does not modify project files,
+credentials, build state, or running QEMU sessions. The source directory and
+local SDK/tool preferences remain host settings; portable selections come from
+the generated `project.json`.
+
 ## ESP-IDF toolchain
 
 Install the official ESP-IDF **6.1.x** SDK (including **6.1.1**) and the tools for your processor,

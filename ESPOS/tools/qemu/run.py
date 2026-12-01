@@ -4,6 +4,7 @@ import argparse
 from collections import deque
 from contextlib import ExitStack
 import json
+import os
 from pathlib import Path
 import platform
 import re
@@ -178,7 +179,7 @@ class LiveTrace:
             command += ["--min-events", str(self.args.trace_min_events)]
         child_options = {"creationflags": subprocess.CREATE_NO_WINDOW} if sys.platform == "win32" else {}
         self.viewer = subprocess.Popen(command, stdin=subprocess.DEVNULL,
-                                       stdout=sys.stdout, stderr=sys.stderr, **child_options)
+                                       stdout=sys.stdout, stderr=sys.stderr, cwd=self.args.trace_viewer.parent, **child_options)
 
     def pump(self, source):
         def forward():
@@ -345,12 +346,26 @@ def run_graphics(command, args, live_trace=None):
             live_trace.pump(process.stdout)
         qmp = QmpClient(connect_local(qmp_port, process))
         touch = connect_local(touch_port, process)
+        publish_debug_ready(args, process, qmp)
         with ExitStack() as cleanup:
             directory = cleanup.enter_context(tempfile.TemporaryDirectory(prefix="espos-qemu-display-"))
             cleanup.callback(stop_process, process)
             frame = Path(directory) / "frame.ppm"
             temporary = Path(directory) / "frame.next.ppm"
-            publish_frame(qmp, temporary, frame)
+            if getattr(args, "wait_gdb", False):
+                # The CPU is paused at reset: firmware has not configured the
+                # RGB panel yet. Let the debugger connect before requiring a
+                # first framebuffer; stepping early startup remains possible.
+                while process.poll() is None:
+                    try:
+                        publish_frame(qmp, temporary, frame)
+                        break
+                    except ValueError:
+                        time.sleep(0.05)
+                else:
+                    return process.returncode
+            else:
+                publish_frame(qmp, temporary, frame)
             errors = []
             if not args.headless:
                 viewer_command = [str(args.viewer_executable), "--qemu-viewer", str(frame)]
@@ -361,7 +376,7 @@ def run_graphics(command, args, live_trace=None):
                 if args.viewer_screenshot:
                     viewer_command += ["--screenshot", str(args.viewer_screenshot)]
                 viewer = subprocess.Popen(viewer_command, stdout=subprocess.PIPE, text=True,
-                    encoding="utf-8", errors="replace", **child_options)
+                    encoding="utf-8", errors="replace", cwd=args.viewer_executable.parent, **child_options)
                 cleanup.callback(stop_process, viewer)
                 output_thread = threading.Thread(target=forward_viewer_output, args=(viewer, touch, errors), daemon=True)
                 output_thread.start()
@@ -383,10 +398,90 @@ def run_graphics(command, args, live_trace=None):
         # children are stopped; Project Creator's cancellation kills its job.
         stop_process(viewer)
         stop_process(process)
+        clear_debug_ready(args, process)
         if output_thread is not None:
             output_thread.join(timeout=1)
         if touch is not None:
             touch.close()
+        if qmp is not None:
+            qmp.close()
+
+
+def check_debug_port(port):
+    with socket.socket() as reservation:
+        try:
+            reservation.bind(("127.0.0.1", port))
+        except OSError as error:
+            raise ValueError(f"QEMU GDB port 127.0.0.1:{port} is already in use; select another debug port") from error
+
+
+def debug_ready_path(project):
+    destination = project / ".creator/qemu/debug-ready.json"
+    if destination.is_symlink() or not inside(destination.resolve(), project) or not inside(destination.parent.resolve(), project):
+        raise ValueError("QEMU debug readiness path redirects outside the project")
+    if destination.exists() and not destination.is_file():
+        raise ValueError("QEMU debug readiness path must be a regular file")
+    return destination
+
+
+def publish_debug_ready(args, process, qmp):
+    if not getattr(args, "wait_gdb", False):
+        return
+    # QMP is this child's private, reserved endpoint. A command response proves
+    # startup has reached the main loop, after -gdb has successfully bound. Do
+    # not connect to GDB merely to probe it: that would steal the debugger slot.
+    status = qmp.execute("query-status")
+    if not isinstance(status, dict) or "running" not in status or process.poll() is not None:
+        raise ValueError("The owned QEMU debug process did not finish initializing")
+    token = getattr(args, "debug_session", None)
+    if token:
+        destination = debug_ready_path(args.project)
+        temporary = None
+        try:
+            with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", dir=destination.parent,
+                                             prefix=".debug-ready-", delete=False) as stream:
+                temporary = Path(stream.name)
+                json.dump({"session": token, "port": args.gdb_port, "pid": process.pid}, stream)
+                stream.write("\n")
+            temporary.replace(destination)
+        finally:
+            if temporary is not None:
+                temporary.unlink(missing_ok=True)
+    print(f"ESPOS_QEMU_GDB_READY={args.gdb_port}", flush=True)
+
+
+def clear_debug_ready(args, process):
+    token = getattr(args, "debug_session", None)
+    if not token or process is None:
+        return
+    try:
+        destination = debug_ready_path(args.project)
+        data = json.loads(destination.read_text(encoding="utf-8"))
+        if isinstance(data, dict) and data.get("session") == token and data.get("pid") == process.pid:
+            destination.unlink()
+    except (OSError, ValueError):
+        pass  # Never delete a redirected, invalid or another session's record.
+
+
+def run_debug_console(command, args, live_trace=None):
+    with socket.socket() as reservation:
+        reservation.bind(("127.0.0.1", 0))
+        qmp_port = reservation.getsockname()[1]
+    command += ["-qmp", f"tcp:127.0.0.1:{qmp_port},server=on,wait=off"]
+    process = qmp = None
+    try:
+        child_options = {"creationflags": subprocess.CREATE_NO_WINDOW} if sys.platform == "win32" else {}
+        process = subprocess.Popen(command, cwd=args.project, stdin=subprocess.DEVNULL,
+                                   stdout=subprocess.PIPE if live_trace else sys.stdout,
+                                   stderr=sys.stderr, **child_options)
+        if live_trace:
+            live_trace.pump(process.stdout)
+        qmp = QmpClient(connect_local(qmp_port, process))
+        publish_debug_ready(args, process, qmp)
+        return process.wait()
+    finally:
+        stop_process(process)
+        clear_debug_ready(args, process)
         if qmp is not None:
             qmp.close()
 
@@ -459,6 +554,10 @@ def main(argv=None):
     parser.add_argument("--target", choices=("esp32s3",), default="esp32s3")
     parser.add_argument("--build-dir", type=Path, help="Read a separate QEMU build directory within this project")
     parser.add_argument("--sdkconfig", type=Path, help="SDK configuration for the separate QEMU build")
+    parser.add_argument("--qemu-executable", type=Path, help="Explicit QEMU executable; data comes from ../share/qemu")
+    parser.add_argument("--gdb-port", type=int, default=3333, help="Loopback GDB port when --wait-gdb is selected (default: 3333)")
+    parser.add_argument("--wait-gdb", action="store_true", help="Start paused at reset with a loopback-only GDB server")
+    parser.add_argument("--debug-session", help="Token for this owned debug-ready.json session")
     parser.add_argument("--prepare-only", action="store_true", help="Create images without starting QEMU")
     parser.add_argument("--graphics", action="store_true", help="Display the guest-rendered LVGL keyboard with mouse touch")
     parser.add_argument("--viewer-executable", type=Path, help="ESPOS Project Creator executable containing the framebuffer viewer")
@@ -475,6 +574,12 @@ def main(argv=None):
     args = parser.parse_args(argv)
     if args.trace_port is not None and not 0 <= args.trace_port <= 65535:
         raise ValueError("Trace port must be between 0 and 65535")
+    if not 1 <= args.gdb_port <= 65535:
+        raise ValueError("GDB port must be between 1 and 65535")
+    if args.debug_session is not None and (not args.wait_gdb or not re.fullmatch(r"[A-Za-z0-9_-]{1,96}", args.debug_session)):
+        raise ValueError("Debug session requires --wait-gdb and 1..96 letters, digits, underscores or hyphens")
+    if args.wait_gdb and args.trace_port == args.gdb_port:
+        raise ValueError("GDB and trace ports must be different")
     if not 0 < args.trace_capture_seconds <= 3600 or args.trace_min_events < 0:
         raise ValueError("Trace capture duration must be 0–3600 seconds and minimum event count must be nonnegative")
     if (args.trace_viewer_headless or args.trace_viewer_screenshot or args.trace_min_events) and args.trace_viewer is None:
@@ -485,6 +590,15 @@ def main(argv=None):
             raise ValueError("--trace-viewer must point to the ESP-OS Trace executable")
     project = args.project.resolve(strict=True)
     args.project = project
+    if args.wait_gdb:
+        debug_ready_path(project)
+        check_debug_port(args.gdb_port)
+    if args.qemu_executable is not None:
+        args.qemu_executable = args.qemu_executable.resolve(strict=True)
+        if not args.qemu_executable.is_file():
+            raise ValueError("--qemu-executable must point to a QEMU executable")
+        if not (args.qemu_executable.parent.parent / "share/qemu").is_dir():
+            raise ValueError("The selected QEMU executable is missing its ../share/qemu runtime data")
     if args.graphics and not args.headless and not args.prepare_only:
         if args.viewer_executable is None or not args.viewer_executable.is_file():
             raise ValueError("Graphical QEMU requires --viewer-executable pointing to ESPOS Project Creator")
@@ -501,8 +615,8 @@ def main(argv=None):
     if args.prepare_only:
         return 0
     bundle = Path(__file__).resolve().parent
-    runtime = bundle / host_folder() / "qemu"
-    exe = runtime / "bin" / ("qemu-system-xtensa.exe" if sys.platform == "win32" else "qemu-system-xtensa")
+    runtime = args.qemu_executable.parent.parent if args.qemu_executable else bundle / host_folder() / "qemu"
+    exe = args.qemu_executable or runtime / "bin" / ("qemu-system-xtensa.exe" if sys.platform == "win32" else "qemu-system-xtensa")
     if not exe.is_file():
         raise ValueError("Install the pinned host runtime with tools/qemu/install.py")
     def drive_path(path):
@@ -526,10 +640,14 @@ def main(argv=None):
         "-nic", "none", "-display", "none", "-monitor", "none", "-serial", "stdio"]
     if "CONFIG_SPIRAM_MODE_OCT=y" in settings:
         command += ["-global", "driver=ssi_psram,property=is_octal,value=true"]
+    if args.wait_gdb:
+        command += ["-S", "-gdb", f"tcp:127.0.0.1:{args.gdb_port}"]
     print("ESP-OS virtual UART output follows. Use Cancel in Project Creator to stop QEMU.", flush=True)
     if args.trace_port is None and args.trace_viewer is None:
         if args.graphics:
             return run_graphics(command, args)
+        if args.wait_gdb:
+            return run_debug_console(command, args)
         return subprocess.call(command, cwd=project)
     live_trace = LiveTrace(args)
     process = None
@@ -537,6 +655,8 @@ def main(argv=None):
         live_trace.launch_viewer()
         if args.graphics:
             return run_graphics(command, args, live_trace)
+        if args.wait_gdb:
+            return run_debug_console(command, args, live_trace)
         child_options = {"creationflags": subprocess.CREATE_NO_WINDOW} if sys.platform == "win32" else {}
         process = subprocess.Popen(command, cwd=project, stdin=subprocess.DEVNULL,
                                    stdout=subprocess.PIPE, stderr=sys.stderr, **child_options)

@@ -163,7 +163,7 @@
     },
     "driver_twai_controller": {
       "url": "https://github.com/rohmer/ESP-OS-TWAIController.git",
-      "commit": "b9b0444259af1716051af2435f4765ad835ce561"
+      "commit": "65ed59d2043d1bfe31d74a81e1590cbd8f998772"
     },
     "driver_twai": {
       "url": "https://github.com/rohmer/ESP-OS-TWAI.git",

@@ -13,7 +13,7 @@ cmake --build build/optional-services-tests
 ctest --test-dir build/optional-services-tests --output-on-failure
 ```
 
-Six controlled scenarios verify:
+Nine controlled scenarios verify:
 
 - Settings create/read/update/remove through the real versioned MemoryBackend,
   invalid JSON rejection, secret-read denial and storage-failure HTTP mapping.
@@ -29,6 +29,15 @@ Six controlled scenarios verify:
   until the worker's send routine runs; queue overflow is rejected. A held
   outbox borrow prevents close on timeout, rejects new borrows, and permits a
   later safe close after release.
+- Binary file create/replace/download/delete, the inclusive 64 KiB limit,
+  unchanged originals after oversized uploads, directory listing, rejection of
+  traversal and host symbolic links, and removal of successful staging files.
+- Managed task/cron snapshot formatting, bounded record counts, lossless
+  unsigned 64-bit IDs and counters, command validation and scheduler errors.
+  Thin scheduler fakes record calls; scheduling semantics remain covered by
+  the real scheduler's separate native/RTOS suites.
+- Every management method rejects missing/incorrect bearer credentials before
+  reading the body; oversized authenticated uploads are rejected before reads.
 
 Each file scenario owns a flat directory beneath its build directory and removes
 only its named fixture files. Settings use the real in-memory backend; durable

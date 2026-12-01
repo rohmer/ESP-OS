@@ -1,5 +1,10 @@
 # ESP-OS
 
+Release **0.9.6.1** packages the Windows VS Code installer and the companion
+LVGL UI Creator setup. Release packages contain installers only; source code,
+build logs, checksums and verification manifests are maintained separately.
+See [release packaging](ESPOS/tools/release/README.md).
+
 ESPOS contains ESP-IDF firmware and the Corpus Workbench desktop tools. Open [CorpusWorkbench.sln](CorpusWorkbench.sln) in Visual Studio to work on the desktop application. Open [ESPOS](ESPOS) as the ESP-IDF project directory for firmware development.
 
 Clone ESP-OS with its pinned library repositories and AdvancedKeyboard dependency:
@@ -66,6 +71,7 @@ Third-party components retain their existing licenses and provenance notices.
 | [ESPOS/Keyboards](ESPOS/Keyboards) | Keyboard definitions shared by the desktop tools |
 | [ESPOS/tools](ESPOS/tools) | Desktop projects and the native trie generator |
 | [ESPOS/tools/ESPOSProjectCreator](ESPOS/tools/ESPOSProjectCreator/README.md) | LVGL desktop UI for generating standalone ESPOS firmware projects |
+| [ESPOS/tools/ESPOSVSCode](ESPOS/tools/ESPOSVSCode/README.md) | Visual Studio Code extension for ESP-OS projects, native builds, devices, QEMU and desktop tools |
 | [ESPOS/tools/ESPOSTrace](ESPOS/tools/ESPOSTrace/README.md) | LVGL desktop trace timeline, CPU usage, events and serial capture |
 | [ESPOS/tools/LVGL_UI_Creator](ESPOS/tools/LVGL_UI_Creator/ESPOS-INTEGRATION.md) | Bundled screen designer with compiled C or Protobuf handoff into generated ESPOS builds |
 | [ESPOS/tools/python](ESPOS/tools/python) | Python configuration, trie generation, indexing, and partition utilities |

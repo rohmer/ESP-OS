@@ -11,6 +11,19 @@
 #include <mutex>
 #include <string_view>
 #include <sys/stat.h>
+#include <fcntl.h>
+#ifdef ESP_PLATFORM
+#include <dirent.h>
+#include <unistd.h>
+#else
+#include <filesystem>
+#ifdef _WIN32
+#include <io.h>
+#include <share.h>
+#else
+#include <unistd.h>
+#endif
+#endif
 #include <esp_log.h>
 #include <esp_system.h>
 #include <esp_timer.h>
@@ -21,6 +34,8 @@
 #endif
 #if ESPOS_SERVICE_RUNTIME_SETTINGS_ENABLED
 #include <espos/RuntimeSettings.h>
+#endif
+#if ESPOS_SERVICE_RUNTIME_SETTINGS_ENABLED || ESPOS_SERVICE_HTTP_SERVICE_ENABLED
 #include <grasp/json/Json.h>
 #endif
 #if ESPOS_SERVICE_DIAGNOSTICS_ENABLED
@@ -37,6 +52,11 @@
 #endif
 #if ESPOS_SERVICE_HTTP_SERVICE_ENABLED
 #include <http_service/Service.h>
+#include <espos/CronScheduler.h>
+#if __has_include(<espos/TaskScheduler.h>)
+#include <espos/TaskScheduler.h>
+#define ESPOS_HTTP_HAS_TASK_SCHEDULER 1
+#endif
 #endif
 #ifdef ESPOS_CONFIGURED_MQTT
 #include "MqttStartup.h"
@@ -108,8 +128,10 @@ void sendCommands()noexcept {
 }
 #endif
 
-#if ESPOS_SERVICE_RUNTIME_SETTINGS_ENABLED
+#if ESPOS_SERVICE_RUNTIME_SETTINGS_ENABLED || ESPOS_SERVICE_HTTP_SERVICE_ENABLED
 using Json=grasp::json::Document<grasp::Placement::PreferExternal>;
+#endif
+#if ESPOS_SERVICE_RUNTIME_SETTINGS_ENABLED
 bool boundedJson(std::string_view text)noexcept {
     if(text.size()>settings::MaxPayload)return false;
     unsigned depth=0;bool quoted=false,escape=false;
@@ -171,8 +193,11 @@ bool query(std::string_view input,std::string_view name,char* output,std::size_t
 }
 http::Result statusRoute(void*,const http::RequestView&,http::Responder& out)noexcept {
     std::size_t heap=0,psram=0,queued=0;unsigned reset=0;std::uint64_t acknowledged=0;
+    std::size_t minimumHeap=0,largestBlock=0,internal=0,minimumInternal=0,minimumPsram=0,stackHighWater=0;
 #if ESPOS_SERVICE_DIAGNOSTICS_ENABLED
     const auto health=diagnostics::snapshot();heap=health.freeHeap;psram=health.freePsram;reset=health.resetReason;
+    minimumHeap=health.minimumFreeHeap;largestBlock=health.largestFreeBlock;internal=health.freeInternal;
+    minimumInternal=health.minimumFreeInternal;minimumPsram=health.minimumFreePsram;stackHighWater=health.currentTaskStackHighWaterBytes;
 #endif
 #if ESPOS_SERVICE_MQTT_OUTBOX_ENABLED
     {OutboxBorrow borrow;if(borrow.acquired){const auto state=persistent.status();queued=state.pending;acknowledged=state.acknowledged;}}
@@ -181,8 +206,8 @@ http::Result statusRoute(void*,const http::RequestView&,http::Responder& out)noe
 #if ESPOS_SERVICE_OTA_MANAGER_ENABLED
     const auto update=ota::status();otaState=static_cast<unsigned>(update.state);otaResult=static_cast<unsigned>(update.result);otaRead=update.bytesRead;otaTotal=update.totalBytes;pending=update.pendingValidation;
 #endif
-    char json[768];std::snprintf(json,sizeof(json),"{\"uptime_ms\":%llu,\"free_heap\":%zu,\"free_psram\":%zu,\"reset_reason\":%u,\"outbox_pending\":%zu,\"outbox_acknowledged\":%llu,\"rejected_commands\":%llu,\"runtime_config_error\":%d,\"application_ready\":%s,\"ota\":{\"state\":%u,\"result\":%u,\"bytes\":%zu,\"total\":%zu,\"pending_validation\":%s}}",
-        static_cast<unsigned long long>(now()),heap,psram,reset,queued,static_cast<unsigned long long>(acknowledged),static_cast<unsigned long long>(rejectedCommands.load()),runtimeConfigurationError.load(),applicationIsReady.load()?"true":"false",otaState,otaResult,otaRead,otaTotal,pending?"true":"false");return out.write(json);
+    char json[1280];std::snprintf(json,sizeof(json),"{\"uptime_ms\":%llu,\"free_heap\":%zu,\"free_psram\":%zu,\"minimum_free_heap\":%zu,\"largest_free_block\":%zu,\"free_internal\":%zu,\"minimum_free_internal\":%zu,\"minimum_free_psram\":%zu,\"current_task_stack_high_water_bytes\":%zu,\"reset_reason\":%u,\"outbox_pending\":%zu,\"outbox_acknowledged\":%llu,\"rejected_commands\":%llu,\"runtime_config_error\":%d,\"application_ready\":%s,\"ota\":{\"state\":%u,\"result\":%u,\"bytes\":%zu,\"total\":%zu,\"pending_validation\":%s}}",
+        static_cast<unsigned long long>(now()),heap,psram,minimumHeap,largestBlock,internal,minimumInternal,minimumPsram,stackHighWater,reset,queued,static_cast<unsigned long long>(acknowledged),static_cast<unsigned long long>(rejectedCommands.load()),runtimeConfigurationError.load(),applicationIsReady.load()?"true":"false",otaState,otaResult,otaRead,otaTotal,pending?"true":"false");return out.write(json);
 }
 http::Result settingsRoute(void*,const http::RequestView& req,http::Responder& out)noexcept {
 #if ESPOS_SERVICE_RUNTIME_SETTINGS_ENABLED
@@ -223,21 +248,210 @@ http::Result settingsRoute(void*,const http::RequestView& req,http::Responder& o
     (void)req;return response(out,503,"{\"error\":\"runtime settings unavailable\"}");
 #endif
 }
-http::Result filesRoute(void*,const http::RequestView& req,http::Responder& out)noexcept {
+std::mutex fileManagement;
+std::atomic<unsigned long> uploadSequence{};
+bool directoryMode(unsigned mode)noexcept {return (mode&S_IFMT)==S_IFDIR;}
+bool regularMode(unsigned mode)noexcept {return (mode&S_IFMT)==S_IFREG;}
+// FAT has no symbolic links. The native test backend additionally checks each
+// existing component with symlink_status so a host link cannot escape the root.
+int pathStatus(const char* path,struct stat& info)noexcept {
+#ifndef ESP_PLATFORM
+    std::error_code error;const auto status=std::filesystem::symlink_status(path,error);
+    if(error && error!=std::errc::no_such_file_or_directory)return 503;
+    if(std::filesystem::is_symlink(status))return 400;
+#endif
+    if(::stat(path,&info))return errno==ENOENT?404:503;
+    return 200;
+}
+int filePath(std::string_view name,bool allowRoot,bool create,std::array<char,256>& path,struct stat& info)noexcept {
     constexpr std::string_view root(ESPOS_SERVICE_FILE_ROOT);
-    if(root.empty())return response(out,503,"{\"error\":\"configured FAT storage required\"}");
-    std::array<char,192> relative{};if(!query(req.query,"path",relative.data(),relative.size())||!relative[0])return response(out,400,"{\"error\":\"relative path required\"}");
-    const std::string_view name(relative.data());
-    if(name.front()=='/'||name.find('\\')!=name.npos||name.find(':')!=name.npos)return response(out,400,"{\"error\":\"invalid path\"}");
-    for(std::size_t start=0;start<=name.size();){auto end=name.find('/',start);if(end==name.npos)end=name.size();const auto part=name.substr(start,end-start);if(part.empty()||part=="."||part=="..")return response(out,400,"{\"error\":\"invalid path\"}");if(end==name.size())break;start=end+1;}
-    std::array<char,256> path{};const auto length=std::snprintf(path.data(),path.size(),"%.*s/%s",static_cast<int>(root.size()),root.data(),relative.data());
-    if(length<0||static_cast<std::size_t>(length)>=path.size())return response(out,400,"{\"error\":\"path too long\"}");
-    auto* file=std::fopen(path.data(),"rb");if(!file)return response(out,404,"{\"error\":\"file not found\"}");
-    if(std::fseek(file,0,SEEK_END)){std::fclose(file);return response(out,503,"{}");}const auto size=std::ftell(file);std::rewind(file);
+    if(root.empty())return 503;
+    if(name.empty()&&!allowRoot)return 400;
+    if(!name.empty()&&(name.front()=='/'||name.find('\\')!=name.npos||name.find(':')!=name.npos))return 400;
+    if(root.size()+name.size()+2>path.size())return 400;
+    // Validate the complete spelling before any existence checks: malformed
+    // paths remain invalid even when their first component does not exist.
+    for(std::size_t start=0;start<name.size();) {
+        auto end=name.find('/',start);if(end==name.npos)end=name.size();const auto part=name.substr(start,end-start);
+        if(part.empty()||part=="."||part==".."||part.starts_with(".espos-upload-"))return 400;
+        for(unsigned char c:part)if(c<32||c==127)return 400;
+        if(end==name.size())break;
+        start=end+1;if(start==name.size())return 400;
+    }
+    std::copy(root.begin(),root.end(),path.begin());path[root.size()]=0;
+    auto result=pathStatus(path.data(),info);if(result!=200)return result;
+    if(!directoryMode(info.st_mode))return 400;
+    std::size_t length=root.size();
+    for(std::size_t start=0;start<name.size();) {
+        auto end=name.find('/',start);if(end==name.npos)end=name.size();const auto part=name.substr(start,end-start);
+        if(part.empty()||part=="."||part==".."||part.starts_with(".espos-upload-"))return 400;
+        for(unsigned char c:part)if(c<32||c==127)return 400;
+        path[length++]='/';std::copy(part.begin(),part.end(),path.begin()+length);length+=part.size();path[length]=0;
+        result=pathStatus(path.data(),info);
+        if(result==404&&create&&end==name.size()){info={};return 200;}
+        if(result!=200)return result;
+        if(end<name.size()&&!directoryMode(info.st_mode))return 400;
+        if(end==name.size())break;
+        start=end+1;if(start==name.size())return 400;
+    }
+    return 200;
+}
+http::Result fileError(http::Responder& out,int code)noexcept {
+    return response(out,code,code==400?"{\"error\":\"invalid relative path or symbolic link\"}":code==404?"{\"error\":\"file or directory not found\"}":"{\"error\":\"configured FAT storage unavailable\"}");
+}
+http::Result quoted(http::Responder& out,std::string_view value)noexcept {
+    const Json text(Json::string_t(value.begin(),value.end()));
+    const auto encoded=text.dump(-1,' ',false,Json::error_handler_t::replace);
+    return out.write({encoded.data(),encoded.size()});
+}
+http::Result fileListRoute(void*,const http::RequestView& req,http::Responder& out)noexcept {
+    std::lock_guard lock(fileManagement);
+    std::array<char,192> relative{};if(!req.query.empty()&&!query(req.query,"path",relative.data(),relative.size()))return fileError(out,400);
+    std::array<char,256> path{};struct stat info{};const auto checked=filePath(relative.data(),true,false,path,info);
+    if(checked!=200)return fileError(out,checked);
+    if(!directoryMode(info.st_mode))return fileError(out,400);
+    constexpr unsigned maximumEntries=64;unsigned count=0;bool truncated=false;http::Result result;
+    auto entry=[&](std::string_view name)noexcept {
+        if(name=="."||name==".."||name.starts_with(".espos-upload-"))return true;
+        if(count==maximumEntries){truncated=true;return false;}
+        std::array<char,192> child{};const auto length=std::snprintf(child.data(),child.size(),"%s%s%.*s",relative.data(),relative[0]?"/":"",static_cast<int>(name.size()),name.data());
+        if(length<0||static_cast<std::size_t>(length)>=child.size()){truncated=true;return true;}
+        std::array<char,256> full{};struct stat details{};if(filePath(child.data(),false,false,full,details)!=200)return true;
+        if(!directoryMode(details.st_mode)&&!regularMode(details.st_mode))return true;
+        if(count++)if(!(result=out.write(",")))return false;
+        if(!(result=out.write("{\"name\":"))||!(result=quoted(out,name))||!(result=out.write(",\"path\":"))||!(result=quoted(out,child.data())))return false;
+        char tail[112];std::snprintf(tail,sizeof(tail),",\"directory\":%s,\"size\":%llu}",directoryMode(details.st_mode)?"true":"false",static_cast<unsigned long long>(directoryMode(details.st_mode)?0:details.st_size));
+        result=out.write(tail);return static_cast<bool>(result);
+    };
+#ifdef ESP_PLATFORM
+    auto* directory=::opendir(path.data());if(!directory)return fileError(out,503);
+    result=out.write("{\"entries\":[");if(result)while(const auto* item=::readdir(directory))if(!entry(item->d_name))break;
+    ::closedir(directory);
+#else
+    std::error_code error;std::filesystem::directory_iterator directory(path.data(),error),end;
+    if(error)return fileError(out,503);
+    result=out.write("{\"entries\":[");
+    while(result&&directory!=end){const auto name=directory->path().filename().string();if(!entry(name))break;directory.increment(error);if(error){truncated=true;break;}}
+#endif
+    if(!result)return result;
+    return out.write(truncated?"],\"truncated\":true}":"],\"truncated\":false}");
+}
+bool flushFile(std::FILE* file)noexcept {
+    if(std::fflush(file))return false;
+#ifdef _WIN32
+    return ::_commit(::_fileno(file))==0;
+#else
+    return ::fsync(::fileno(file))==0;
+#endif
+}
+std::FILE* exclusiveFile(const char* path)noexcept {
+#ifdef _WIN32
+    int descriptor=-1;const auto error=::_sopen_s(&descriptor,path,_O_WRONLY|_O_CREAT|_O_EXCL|_O_BINARY,_SH_DENYRW,_S_IREAD|_S_IWRITE);
+    if(error){errno=error;return nullptr;}
+    auto* file=::_fdopen(descriptor,"wb");if(!file){const int error=errno;::_close(descriptor);std::remove(path);errno=error;}return file;
+#else
+    const int descriptor=::open(path,O_WRONLY|O_CREAT|O_EXCL,0600);if(descriptor<0)return nullptr;
+    auto* file=::fdopen(descriptor,"wb");if(!file){const int error=errno;::close(descriptor);std::remove(path);errno=error;}return file;
+#endif
+}
+http::Result uploadFile(const char* path,http::Bytes body,http::Responder& out)noexcept {
+    if(body.size()>65536)return response(out,413,"{\"error\":\"file exceeds transfer limit\"}");
+    const std::string_view destination(path);const auto slash=destination.find_last_of('/');
+    if(slash==destination.npos)return fileError(out,400);
+    std::array<char,256> temporary{},backup{};std::FILE* file=nullptr;
+    for(unsigned attempt=0;attempt<16&&!file;++attempt) {
+        const auto length=std::snprintf(temporary.data(),temporary.size(),"%.*s/.espos-upload-%llu-%lu.tmp",static_cast<int>(slash),destination.data(),static_cast<unsigned long long>(now()),++uploadSequence);
+        if(length<0||static_cast<std::size_t>(length)+4>=temporary.size())return fileError(out,400);
+        std::copy_n(temporary.data(),static_cast<std::size_t>(length),backup.data());
+        std::memcpy(backup.data()+length,".bak",5);
+        struct stat old{};if(pathStatus(backup.data(),old)!=404)continue;
+        file=exclusiveFile(temporary.data());
+        if(!file&&errno!=EEXIST)return fileError(out,503);
+    }
+    if(!file)return response(out,409,"{\"error\":\"upload staging busy\"}");
+    const bool written=(body.empty()||std::fwrite(body.data(),1,body.size(),file)==body.size())&&flushFile(file);
+    const bool closed=std::fclose(file)==0;
+    if(!written||!closed){std::remove(temporary.data());return fileError(out,503);}
+    if(std::rename(temporary.data(),path)==0)return response(out,200,"{\"saved\":true}");
+    // FAT rename does not replace an existing destination. Keep a same-volume
+    // backup until publication succeeds and restore it on ordinary I/O failure.
+    struct stat old{};if(pathStatus(path,old)!=200||!regularMode(old.st_mode)||std::rename(path,backup.data())){std::remove(temporary.data());return fileError(out,503);}
+    if(std::rename(temporary.data(),path)) {
+        const bool restored=std::rename(backup.data(),path)==0;std::remove(temporary.data());
+        return response(out,503,restored?"{\"error\":\"upload failed; original restored\"}":"{\"error\":\"upload failed; original retained in .espos-upload backup\"}");
+    }
+    std::remove(backup.data());return response(out,200,"{\"saved\":true}");
+}
+http::Result filesRoute(void*,const http::RequestView& req,http::Responder& out)noexcept {
+    std::lock_guard lock(fileManagement);
+    std::array<char,192> relative{};if(!query(req.query,"path",relative.data(),relative.size())||!relative[0])return fileError(out,400);
+    std::array<char,256> path{};struct stat info{};const auto checked=filePath(relative.data(),false,req.method==http::Method::Put,path,info);
+    if(checked!=200)return fileError(out,checked);
+    if(info.st_mode&&!regularMode(info.st_mode))return fileError(out,400);
+    if(req.method==http::Method::Put)return uploadFile(path.data(),req.body,out);
+    if(req.method==http::Method::Delete){if(std::remove(path.data()))return fileError(out,503);return response(out,200,"{\"deleted\":true}");}
+    if(req.method!=http::Method::Get)return response(out,405,"{\"error\":\"method unavailable\"}");
+    auto* file=std::fopen(path.data(),"rb");if(!file)return fileError(out,404);
+    if(std::fseek(file,0,SEEK_END)){std::fclose(file);return fileError(out,503);}const auto size=std::ftell(file);std::rewind(file);
     if(size<0||size>65536){std::fclose(file);return response(out,413,"{\"error\":\"file exceeds transfer limit\"}");}
     (void)out.contentType("application/octet-stream");std::array<std::uint8_t,1024> bytes{};http::Result result;
     for(;;){const auto count=std::fread(bytes.data(),1,bytes.size(),file);if(count){result=out.write({bytes.data(),count});if(!result)break;}if(count<bytes.size()){if(std::ferror(file))result={http::Error::Backend};break;}}
     std::fclose(file);return result;
+}
+bool managementJson(std::string_view body)noexcept {
+    if(body.size()>512)return false;
+    unsigned depth=0;bool quoted=false,escape=false;
+    for(char c:body){if(quoted){if(escape)escape=false;else if(c=='\\')escape=true;else if(c=='"')quoted=false;}
+        else if(c=='"')quoted=true;else if(c=='{'||c=='['){if(++depth>4)return false;}else if(c=='}'||c==']'){if(!depth)return false;--depth;}}
+    return !depth&&!quoted;
+}
+bool jobId(const Json& value,std::uint64_t& id)noexcept {
+    if(value.is_string()) {const auto& text=value.get_ref<const Json::string_t&>();if(text.empty()||text.size()>20)return false;
+        const auto parsed=std::from_chars(text.data(),text.data()+text.size(),id);return parsed.ec==std::errc{}&&parsed.ptr==text.data()+text.size()&&id;}
+    if(!value.is_number_unsigned())return false;
+    id=value.get<std::uint64_t>();return id&&id<=9007199254740991ULL;
+}
+http::Result schedulerRoute(void*,const http::RequestView& req,http::Responder& out)noexcept {
+    if(req.method==http::Method::Post) {
+        const std::string_view body(reinterpret_cast<const char*>(req.body.data()),req.body.size());
+        if(!managementJson(body))return response(out,400,"{\"error\":\"bounded scheduler JSON required\"}");
+        const auto command=Json::parse(body.begin(),body.end(),nullptr,false);std::uint64_t id{};
+        if(!command.is_object()||command.size()!=3||!command.contains("kind")||command["kind"]!="cron"||!command.contains("action")||!command["action"].is_string()||!command.contains("id")||!jobId(command["id"],id))return response(out,400,"{\"error\":\"kind cron, valid id and action required\"}");
+        const auto& action=command["action"].get_ref<const Json::string_t&>();esp_err_t result=ESP_ERR_INVALID_ARG;
+        if(action=="pause")result=cron::Scheduler::instance().pause(id);else if(action=="resume")result=cron::Scheduler::instance().resume(id);else if(action=="stop")result=cron::Scheduler::instance().stop(id);
+        else return response(out,400,"{\"error\":\"action must be pause, resume or stop\"}");
+        if(result!=ESP_OK)return response(out,result==ESP_ERR_NOT_FOUND?404:result==ESP_ERR_INVALID_STATE?409:503,"{\"error\":\"scheduler command rejected\"}");
+        return response(out,200,"{\"accepted\":true}");
+    }
+    if(req.method!=http::Method::Get)return response(out,405,"{\"error\":\"method unavailable\"}");
+    constexpr std::size_t maximumRecords=16;bool truncated=false;http::Result result=out.write("{\"tasks\":[");if(!result)return result;
+#if ESPOS_HTTP_HAS_TASK_SCHEDULER
+    std::array<TaskInfo,maximumRecords> tasks{};const auto taskCount=TaskScheduler::instance().snapshot(tasks.data(),tasks.size());truncated=taskCount>tasks.size();
+    for(std::size_t index=0;index<std::min(taskCount,tasks.size());++index) {
+        const auto& task=tasks[index];if(index&&!(result=out.write(",")))return result;
+        char head[96];std::snprintf(head,sizeof(head),"{\"id\":\"%llu\",\"name\":",static_cast<unsigned long long>(task.id));
+        if(!(result=out.write(head))||!(result=quoted(out,{task.name,strnlen(task.name,sizeof(task.name))})))return result;
+        constexpr const char* states[]={"running","stop_requested","completed"};const auto state=static_cast<unsigned>(task.state);
+        char tail[256];std::snprintf(tail,sizeof(tail),",\"state\":\"%s\",\"stack_bytes\":%u,\"priority\":%u,\"core\":%d,\"period_ticks\":%llu,\"executions\":\"%llu\"}",
+            state<std::size(states)?states[state]:"unknown",static_cast<unsigned>(task.stack_bytes),static_cast<unsigned>(task.priority),static_cast<int>(task.core),static_cast<unsigned long long>(task.period),static_cast<unsigned long long>(task.executions));
+        if(!(result=out.write(tail)))return result;
+    }
+#endif
+    if(!(result=out.write("],\"jobs\":[")))return result;
+    std::array<cron::JobInfo,maximumRecords> jobs{};auto& scheduler=cron::Scheduler::instance();const auto jobCount=scheduler.snapshot(jobs.data(),jobs.size());truncated=truncated||jobCount>jobs.size();
+    for(std::size_t index=0;index<std::min(jobCount,jobs.size());++index) {
+        const auto& job=jobs[index];if(index&&!(result=out.write(",")))return result;
+        char head[96];std::snprintf(head,sizeof(head),"{\"id\":\"%llu\",\"name\":",static_cast<unsigned long long>(job.id));
+        if(!(result=out.write(head))||!(result=quoted(out,{job.name,strnlen(job.name,sizeof(job.name))})))return result;
+        constexpr const char* states[]={"scheduled","queued","running","paused","stopped"};const auto state=static_cast<unsigned>(job.state);
+        constexpr const char* kinds[]={"interval","weekly","monthly"};const auto kind=static_cast<unsigned>(job.schedule.kind);
+        char tail[768];std::snprintf(tail,sizeof(tail),",\"state\":\"%s\",\"runs\":\"%llu\",\"skipped_runs\":\"%llu\",\"next_due_us\":\"%llu\",\"next_due_utc\":%lld,\"callback_running\":%s,\"awaiting_clock\":%s,\"last_error\":%d,\"schedule\":{\"kind\":\"%s\",\"interval_us\":\"%llu\",\"every\":%u,\"weekday\":%u,\"day_of_month\":%u,\"hour\":%u,\"minute\":%u,\"second\":%u}}",
+            state<std::size(states)?states[state]:"unknown",static_cast<unsigned long long>(job.runs),static_cast<unsigned long long>(job.skipped_runs),static_cast<unsigned long long>(job.next_due_us),static_cast<long long>(job.next_due_utc),job.callback_running?"true":"false",job.awaiting_clock?"true":"false",job.last_error,
+            kind<std::size(kinds)?kinds[kind]:"unknown",static_cast<unsigned long long>(job.schedule.interval_us),static_cast<unsigned>(job.schedule.every),static_cast<unsigned>(job.schedule.weekday),static_cast<unsigned>(job.schedule.day_of_month),static_cast<unsigned>(job.schedule.hour),static_cast<unsigned>(job.schedule.minute),static_cast<unsigned>(job.schedule.second));
+        if(!(result=out.write(tail)))return result;
+    }
+    const auto service=scheduler.service_info();char tail[256];std::snprintf(tail,sizeof(tail),"],\"truncated\":%s,\"cron\":{\"started\":%s,\"core\":%d,\"priority\":%u,\"workers\":%u,\"capacity\":%zu}}",truncated?"true":"false",service.started?"true":"false",static_cast<int>(service.observed_core),static_cast<unsigned>(service.observed_priority),service.workers,service.capacity);
+    return out.write(tail);
 }
 http::Result crashRoute(void*,const http::RequestView&,http::Responder& out)noexcept {
 #if ESPOS_SERVICE_DIAGNOSTICS_ENABLED
@@ -262,7 +476,7 @@ http::Result stateRoute(void*,const http::RequestView& req,http::Responder& out)
 #endif
 
 void worker(void*)noexcept {
-    workerEntered=true;std::uint64_t lastState=0,lastPump=0;
+    workerEntered=true;[[maybe_unused]] std::uint64_t lastState=0,lastPump=0;
     for(;;) {
         std::uint32_t active;
         {std::lock_guard lock(control);active=live.load();executing=active;}
@@ -341,8 +555,8 @@ esp_err_t start(Service service)noexcept {
         break;}
 #endif
 #if ESPOS_SERVICE_HTTP_SERVICE_ENABLED
-    case Service::Http:{http::ServerConfig config;config.port=ESPOS_HTTP_PORT;config.tls=ESPOS_HTTP_TLS;config.certificatePem=ESPOS_HTTP_SERVER_CERT_PEM;config.privateKeyPem=ESPOS_HTTP_PRIVATE_KEY_PEM;config.adminToken=ESPOS_HTTP_TOKEN;config.maximumRequestBytes=2048;
-        const std::array<http::Route,8> routes{{{"/api/status",http::Method::Get,statusRoute},{"/api/settings",http::Method::Get,settingsRoute},{"/api/settings",http::Method::Put,settingsRoute},{"/api/files",http::Method::Get,filesRoute},{"/api/crash",http::Method::Get,crashRoute},{"/api/update",http::Method::Post,updateRoute},{"/api/reboot",http::Method::Post,rebootRoute},{"/api/state",http::Method::Put,stateRoute}}};
+    case Service::Http:{http::ServerConfig config;config.port=ESPOS_HTTP_PORT;config.tls=ESPOS_HTTP_TLS;config.certificatePem=ESPOS_HTTP_SERVER_CERT_PEM;config.privateKeyPem=ESPOS_HTTP_PRIVATE_KEY_PEM;config.adminToken=ESPOS_HTTP_TOKEN;config.maximumRequestBytes=65536;
+        const std::array<http::Route,13> routes{{{"/api/status",http::Method::Get,statusRoute},{"/api/settings",http::Method::Get,settingsRoute},{"/api/settings",http::Method::Put,settingsRoute},{"/api/files/list",http::Method::Get,fileListRoute},{"/api/files",http::Method::Get,filesRoute},{"/api/files",http::Method::Put,filesRoute},{"/api/files",http::Method::Delete,filesRoute},{"/api/scheduler",http::Method::Get,schedulerRoute},{"/api/scheduler",http::Method::Post,schedulerRoute},{"/api/crash",http::Method::Get,crashRoute},{"/api/update",http::Method::Post,updateRoute},{"/api/reboot",http::Method::Post,rebootRoute},{"/api/state",http::Method::Put,stateRoute}}};
         result=admin.start(config,routes)?ESP_OK:ESP_FAIL;break;}
 #endif
 #if ESPOS_SERVICE_MQTT_OUTBOX_ENABLED

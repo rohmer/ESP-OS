@@ -18,6 +18,39 @@ The ESPOS tree includes Espressif's Windows x64 Xtensa QEMU runtime in
 SHA-256, size, corresponding source URL and other supported host packages.
 The Windows archive was downloaded from Espressif and verified against this pin.
 
+The Windows x64 VS Code installer includes this pinned emulator and a separate
+ESP-OS framebuffer viewer. It runs from the extension's own runtime directory;
+it does not replace a system QEMU installation. Updates preserve already
+running sessions. Firmware, generated flash images and session state remain in
+the selected project's `.creator/qemu` directory.
+
+To prepare the offline installer payload from the existing local package:
+
+```powershell
+python tools/qemu/stage_runtime.py --viewer-build build/project-creator-vscode --crt-source tools/ESPOSTrace/runtime/windows-x64
+python tools/qemu/stage_runtime_tests.py
+python tools/qemu/runtime_smoke.py
+```
+
+`--package DIR` selects an installed `windows-x64` directory containing
+`FILES.json` and `qemu/`; `--runtime DIR` overrides the staging destination
+`tools/qemu/runtime/windows-x64`. Staging downloads nothing and starts no
+emulator. It verifies every upstream file against `FILES.json`, preserves the
+complete package and ROM layout, and publishes `runtime-manifest.json` last.
+The optional viewer needs its matching native build and CRT source. Only its
+imported non-system DLLs are included, together with LVGL and Microsoft notices.
+
+Installers must copy only manifest-listed payloads and the manifest, verifying
+each listed size and SHA-256. This excludes local captures, previous executable
+versions and user state. Identical staging preserves file timestamps; failed
+updates restore the earlier payload. A mapped Windows executable can be retained
+under a previous name without stopping its owner. The emulator entry point is
+`qemu/bin/qemu-system-xtensa.exe`; the framebuffer viewer is
+`viewer/ESPOSProjectCreator.exe`. Launch each with its executable directory as
+the working directory. `licenses/COPYING`, `licenses/COPYING.LIB`,
+`licenses/SOURCE.txt` and `UPSTREAM.json` retain licensing and exact source
+provenance; `viewer/licenses` contains the separate viewer dependency notices.
+
 QEMU supports ESP32 and ESP32-S3. Project Creator's upload workflow currently
 uses **ESP32-S3** as its emulation target.
 The bundled emulator does not implement ESP32-P4 or the CrowPanel display and

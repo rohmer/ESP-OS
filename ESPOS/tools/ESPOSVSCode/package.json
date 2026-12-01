@@ -1,0 +1,492 @@
+{
+  "name": "esp-os-tools",
+  "displayName": "ESP-OS Tools",
+  "description": "ESP-OS projects, native ESP-IDF builds, devices, QEMU, and desktop tools in Visual Studio Code.",
+  "version": "0.9.6+1",
+  "esposRelease": "0.9.6.1",
+  "publisher": "rohmer",
+  "license": "UNLICENSED",
+  "private": true,
+  "engines": {
+    "vscode": "^1.95.0"
+  },
+  "categories": [
+    "Other"
+  ],
+  "keywords": [
+    "ESP-OS",
+    "ESP32",
+    "ESP-IDF",
+    "LVGL",
+    "QEMU"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/rohmer/ESP-OS.git",
+    "directory": "ESPOS/tools/ESPOSVSCode"
+  },
+  "homepage": "https://github.com/rohmer/ESP-OS",
+  "bugs": {
+    "url": "https://github.com/rohmer/ESP-OS/issues"
+  },
+  "main": "./out/extension.js",
+  "icon": "media/icon.png",
+  "extensionKind": [
+    "workspace"
+  ],
+  "extensionPack": ["ms-vscode.cpptools"],
+  "capabilities": {
+    "untrustedWorkspaces": {
+      "supported": false,
+      "description": "ESP-OS tasks run the selected project's ESP-IDF tools."
+    },
+    "virtualWorkspaces": {
+      "supported": false,
+      "description": "ESP-OS builds require a local or remote filesystem and native SDK tools."
+    }
+  },
+  "activationEvents": [
+    "workspaceContains:espos.yaml",
+    "workspaceContains:ESPOS/espos.yaml",
+    "onView:espos.projects",
+    "onDebugResolve:espos-qemu",
+    "onDebugInitialConfigurations:espos-qemu"
+  ],
+  "contributes": {
+    "customEditors": [{
+      "viewType": "espos.projectCreator",
+      "displayName": "ESP-OS Project Creator",
+      "selector": [{"filenamePattern": "**/espos.yaml"}],
+      "priority": "option"
+    }],
+    "commands": [
+      {
+        "command": "espos.selectProject",
+        "title": "Select Project",
+        "category": "ESP-OS",
+        "icon": "$(folder-opened)"
+      },
+      {
+        "command": "espos.openConfiguration",
+        "title": "Open Project YAML",
+        "category": "ESP-OS"
+      },
+      {
+        "command": "espos.validateConfiguration",
+        "title": "Validate Project Configuration",
+        "category": "ESP-OS"
+      },
+      {
+        "command": "espos.createProject",
+        "title": "Create Project",
+        "category": "ESP-OS",
+        "icon": "$(new-folder)"
+      },
+      {
+        "command": "espos.configureProject",
+        "title": "Configure Project",
+        "category": "ESP-OS"
+      },
+      {
+        "command": "espos.regenerateProject",
+        "title": "Regenerate Project",
+        "category": "ESP-OS"
+      },
+      {
+        "command": "espos.configureToolchain",
+        "title": "Select ESP-IDF and Python",
+        "category": "ESP-OS"
+      },
+      {
+        "command": "espos.selectSerialPort",
+        "title": "Select Serial Port",
+        "category": "ESP-OS"
+      },
+      {
+        "command": "espos.selectBaudRate",
+        "title": "Select Monitor Baud Rate",
+        "category": "ESP-OS"
+      },
+      {
+        "command": "espos.configure",
+        "title": "Configure Native Build",
+        "category": "ESP-OS"
+      },
+      {
+        "command": "espos.build",
+        "title": "Build",
+        "category": "ESP-OS",
+        "icon": "$(tools)"
+      },
+      {
+        "command": "espos.flash",
+        "title": "Build and Flash",
+        "category": "ESP-OS",
+        "icon": "$(cloud-upload)"
+      },
+      {
+        "command": "espos.monitor",
+        "title": "Open Serial Monitor",
+        "category": "ESP-OS",
+        "icon": "$(terminal)"
+      },
+      {
+        "command": "espos.menuconfig",
+        "title": "Open ESP-IDF Menuconfig",
+        "category": "ESP-OS"
+      },
+      {
+        "command": "espos.runQemu",
+        "title": "Build and Run in QEMU",
+        "category": "ESP-OS",
+        "icon": "$(vm)"
+      },
+      {
+        "command": "espos.debugQemu",
+        "title": "Build and Debug in QEMU",
+        "category": "ESP-OS",
+        "icon": "$(debug-alt)"
+      },
+      {
+        "command": "espos.openQemuDebugger",
+        "title": "Open QEMU Debugger",
+        "category": "ESP-OS",
+        "icon": "$(debug-breakpoint)"
+      },
+      {
+        "command": "espos.configureQemuDebugging",
+        "title": "Configure QEMU Debugging (F5)",
+        "category": "ESP-OS"
+      },
+      {
+        "command": "espos.verifyQemu",
+        "title": "Verify QEMU Installation",
+        "category": "ESP-OS"
+      },
+      {
+        "command": "espos.stopTask",
+        "title": "Stop ESP-OS Task",
+        "category": "ESP-OS",
+        "icon": "$(debug-stop)"
+      },
+      {
+        "command": "espos.openProjectCreator",
+        "title": "Open Project Creator",
+        "category": "ESP-OS"
+      },
+      {
+        "command": "espos.openDesktopProjectCreator",
+        "title": "Open Desktop Project Creator",
+        "category": "ESP-OS"
+      },
+      {
+        "command": "espos.openUiDesigner",
+        "title": "Open UI Designer",
+        "category": "ESP-OS"
+      },
+      {
+        "command": "espos.openLibraries",
+        "title": "Configure Libraries",
+        "category": "ESP-OS"
+      },
+      {
+        "command": "espos.openLvglSetup",
+        "title": "Open LVGL Setup",
+        "category": "ESP-OS"
+      },
+      {
+        "command": "espos.openTrace",
+        "title": "Open Trace Tools",
+        "category": "ESP-OS"
+      },
+      {
+        "command": "espos.connectTraceQemu",
+        "title": "Connect Trace to QEMU",
+        "category": "ESP-OS"
+      },
+      {
+        "command": "espos.refresh",
+        "title": "Refresh Projects",
+        "category": "ESP-OS",
+        "icon": "$(refresh)"
+      },
+      {
+        "command": "espos.showOutput",
+        "title": "Show Output",
+        "category": "ESP-OS"
+      },
+      {"command": "espos.openTests", "title": "Open Test Explorer", "category": "ESP-OS", "icon": "$(beaker)"},
+      {"command": "espos.openDeviceDashboard", "title": "Open Live Device Dashboard", "category": "ESP-OS", "icon": "$(dashboard)"},
+      {"command": "espos.openOta", "title": "Deploy OTA Update", "category": "ESP-OS"},
+      {"command": "espos.openRuntimeSettings", "title": "Edit Device Runtime Settings", "category": "ESP-OS"},
+      {"command": "espos.openScheduler", "title": "Inspect Tasks and Scheduler", "category": "ESP-OS"},
+      {"command": "espos.openDeviceFiles", "title": "Browse Device FAT and SD Files", "category": "ESP-OS"},
+      {"command": "espos.openDeviceCrash", "title": "Download Device Crash Report", "category": "ESP-OS"},
+      {"command": "espos.openSizeAnalysis", "title": "Analyze Build Size and Memory", "category": "ESP-OS"},
+      {"command": "espos.openCrashAnalyzer", "title": "Analyze Crash Dump", "category": "ESP-OS"},
+      {"command": "espos.previewFatAssets", "title": "Preview FAT Filesystem Assets", "category": "ESP-OS"},
+      {"command": "espos.openExamples", "title": "Browse Library Documentation and Examples", "category": "ESP-OS"},
+      {"command": "espos.openCorpusTools", "title": "Open Corpus Tools", "category": "ESP-OS"},
+      {"command": "espos.openTrieTools", "title": "Inspect and Generate Trie Models", "category": "ESP-OS"}
+    ],
+    "debuggers": [{
+      "type": "espos-qemu",
+      "label": "ESP-OS QEMU (GDB)",
+      "languages": ["c", "cpp"],
+      "configurationAttributes": {
+        "launch": {
+          "properties": {
+            "project": {
+              "type": "string",
+              "description": "ESP-OS project directory. Omit to use the selected ESP-OS project."
+            }
+          }
+        }
+      },
+      "initialConfigurations": [{"name": "ESP-OS: QEMU (GDB)", "type": "espos-qemu", "request": "launch"}],
+      "configurationSnippets": [{
+        "label": "ESP-OS: QEMU (GDB)",
+        "description": "Build the isolated ESP32-S3 emulator and debug with the selected ESP-IDF GDB.",
+        "body": {"name": "ESP-OS: QEMU (GDB)", "type": "espos-qemu", "request": "launch"}
+      }]
+    }],
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "espos",
+          "title": "ESP-OS",
+          "icon": "media/activity.svg"
+        }
+      ]
+    },
+    "views": {
+      "espos": [
+        {
+          "id": "espos.projects",
+          "name": "Projects and Tools"
+        }
+      ]
+    },
+    "viewsWelcome": [
+      {
+        "view": "espos.projects",
+        "contents": "Open an ESP-OS project or create one from your ESP-OS source checkout.\n[Create Project](command:espos.createProject)\n[Select Project](command:espos.selectProject)\n[Select ESP-IDF and Python](command:espos.configureToolchain)"
+      }
+    ],
+    "menus": {
+      "view/title": [
+        {
+          "command": "espos.selectProject",
+          "when": "view == espos.projects",
+          "group": "navigation@1"
+        },
+        {
+          "command": "espos.createProject",
+          "when": "view == espos.projects",
+          "group": "navigation@2"
+        },
+        {
+          "command": "espos.refresh",
+          "when": "view == espos.projects",
+          "group": "navigation@3"
+        }
+      ],
+      "explorer/context": [
+        {
+          "command": "espos.configureProject",
+          "when": "resourceFilename == espos.yaml",
+          "group": "espos@1"
+        },
+        {
+          "command": "espos.validateConfiguration",
+          "when": "resourceFilename == espos.yaml",
+          "group": "espos@2"
+        },
+        {
+          "command": "espos.build",
+          "when": "resourceFilename == espos.yaml",
+          "group": "espos@3"
+        }
+      ]
+    },
+    "taskDefinitions": [
+      {
+        "type": "espos",
+        "required": [
+          "action"
+        ],
+        "properties": {
+          "action": {
+            "type": "string",
+            "enum": [
+              "configure",
+              "build",
+              "flash",
+              "monitor",
+              "menuconfig",
+              "qemu",
+              "qemu-debug",
+              "validate"
+            ]
+          },
+          "project": {
+            "type": "string",
+            "description": "Project directory or espos.yaml path; defaults to the selected project."
+          },
+          "serialPort": {
+            "type": "string",
+            "description": "Serial port for flash or monitor."
+          },
+          "buildDirectory": {
+            "type": "string",
+            "description": "Native build directory, relative to the project unless absolute."
+          }
+        }
+      }
+    ],
+    "yamlValidation": [
+      {
+        "fileMatch": "espos.yaml",
+        "url": "./schemas/espos.schema.json"
+      },
+      {
+        "fileMatch": "espos.yml",
+        "url": "./schemas/espos.schema.json"
+      }
+    ],
+    "configuration": {
+      "title": "ESP-OS",
+      "properties": {
+        "espos.sourceRoot": {
+          "type": "string",
+          "default": "",
+          "scope": "resource",
+          "description": "ESP-OS checkout (outer repository or inner ESPOS directory). Empty enables discovery."
+        },
+        "espos.desktopToolPaths": {
+          "type": "object",
+          "default": {},
+          "scope": "resource",
+          "description": "Optional executable overrides for corpus/keyboard tools. Empty entries use built project tools, building the selected .NET tool when requested and necessary.",
+          "properties": {
+            "workbench": {"type": "string"}, "crawler": {"type": "string"}, "wikipedia": {"type": "string"},
+            "generator": {"type": "string"}, "keyboard": {"type": "string"}, "fuzzer": {"type": "string"}, "gbu": {"type": "string"}
+          },
+          "additionalProperties": false
+        },
+        "espos.projectCreatorPath": {
+          "type": "string",
+          "default": "",
+          "scope": "resource",
+          "description": "Project Creator executable. Empty searches the selected ESP-OS checkout."
+        },
+        "espos.traceViewerPath": {
+          "type": "string",
+          "default": "",
+          "scope": "resource",
+          "description": "Optional Trace Tools executable override. Empty uses the viewer bundled with the extension for Trace Tools and live QEMU tracing."
+        },
+        "espos.uiDesignerPath": {
+          "type": "string",
+          "default": "",
+          "scope": "resource",
+          "description": "Optional UI Creator executable override. Empty uses the complete UI Creator runtime included in the VSIX."
+        },
+        "espos.idfPath": {
+          "type": "string",
+          "default": "",
+          "scope": "resource",
+          "description": "ESP-IDF 6.1.x directory. Empty uses project and ESP-IDF extension settings."
+        },
+        "espos.qemuPath": {
+          "type": "string",
+          "default": "",
+          "scope": "resource",
+          "description": "Optional Espressif qemu-system-xtensa executable override. Empty uses the complete QEMU runtime installed with the extension."
+        },
+        "espos.qemuGdbPort": {
+          "type": "number",
+          "default": 3333,
+          "minimum": 1,
+          "maximum": 65535,
+          "scope": "resource",
+          "description": "Loopback QEMU GDB debug port. Must differ from the live trace port."
+        },
+        "espos.pythonPath": {
+          "type": "string",
+          "default": "",
+          "scope": "resource",
+          "description": "Python executable in the selected ESP-IDF environment."
+        },
+        "espos.toolsPath": {
+          "type": "string",
+          "default": "",
+          "scope": "resource",
+          "description": "ESP-IDF tools directory. Empty uses the project's selected SDK environment."
+        },
+        "espos.serialPort": {
+          "type": "string",
+          "default": "",
+          "scope": "resource",
+          "description": "Selected device port, such as COM3 or /dev/ttyUSB0."
+        },
+        "espos.monitorBaudRate": {
+          "type": "number",
+          "default": 115200,
+          "minimum": 300,
+          "maximum": 4000000,
+          "scope": "resource",
+          "description": "Serial monitor baud rate."
+        },
+        "espos.flashBaudRate": {
+          "type": "number",
+          "default": 460800,
+          "minimum": 300,
+          "maximum": 4000000,
+          "scope": "resource",
+          "description": "ESP-IDF flash baud rate."
+        },
+        "espos.buildDirectory": {
+          "type": "string",
+          "default": "",
+          "scope": "resource",
+          "description": "Native build directory relative to the selected project. Empty honors the espos preset, otherwise uses build. QEMU uses a separate overlay."
+        },
+        "espos.qemuTracePort": {
+          "type": "number",
+          "default": 45678,
+          "minimum": 1,
+          "maximum": 65535,
+          "scope": "resource",
+          "description": "Loopback port shared by QEMU and live tracing."
+        }
+      }
+    }
+  },
+  "scripts": {
+    "compile": "tsc -p .",
+    "watch": "tsc -watch -p .",
+    "test": "npm run compile && node --test out/test/*.test.js",
+    "test:host": "npm run compile && node out/test/runHostTests.js",
+    "vscode:prepublish": "npm run compile && node scripts/bundle.cjs && node scripts/prepare-ui-runtime.cjs",
+    "package": "node scripts/package.cjs"
+  },
+  "dependencies": {
+    "jsonc-parser": "3.3.1",
+    "yaml": "2.9.1"
+  },
+  "devDependencies": {
+    "@types/node": "22.20.7",
+    "@types/vscode": "1.95.0",
+    "@vscode/test-electron": "3.1.0",
+    "@vscode/vsce": "4.1.1",
+    "ajv": "8.20.0",
+    "esbuild": "0.28.2",
+    "typescript": "5.9.3"
+  },
+  "overrides": {
+    "@vscode/vsce": {
+      "minimatch": "11.0.1"
+    }
+  }
+}

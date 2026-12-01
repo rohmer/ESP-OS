@@ -6,6 +6,7 @@ Open [CorpusWorkbench.sln](../../CorpusWorkbench.sln) from the workspace root to
 | --- | --- | --- |
 | Main application | [CorpusWorkbench](CorpusWorkbench/README.md) | Hosts the collection, generation, and correction tools. |
 | Firmware project creation | [ESPOSProjectCreator](ESPOSProjectCreator/README.md) | LVGL desktop UI for selecting a board and firmware features, then exporting a standalone ESPOS project. |
+| Visual Studio Code | [ESP-OS Tools](ESPOSVSCode/README.md) | ESP-OS sidebar, native ESP-IDF build/flash/monitor tasks, YAML assistance, QEMU and desktop-tool integration; install from its local VSIX. |
 | Application tracing | [ESPOSTrace](ESPOSTrace/README.md) | LVGL desktop timeline, CPU usage, event inspection and serial capture for ESP-OS firmware. |
 | Corpus collection | [CorpusCrawler](CorpusCrawler/README.md), [WikipediaCorpus](WikipediaCorpus/README.md) | Extract sentence corpora from web pages and compressed Wikipedia XML. |
 | Trie generation | [NgramTrie](NgramTrie/README.md), [NgramTrie.UI](NgramTrie.UI/NgramTrie.UI.csproj), [NativeTrieGenerator](NativeTrieGenerator/README.md) | Build weighted n-gram tries with the managed or native generator. |

@@ -76,6 +76,31 @@ class PreparationTests(unittest.TestCase):
         with self.assertRaises(ValueError): prepare(self.project,self.source)
         self.assertFalse((self.project/'.creator').exists())
 
+    def test_source_project_needs_no_generated_metadata(self):
+        import yaml
+        (self.project/'project.json').unlink()
+        (self.project/'CMakeLists.txt').write_text('include($ENV{IDF_PATH}/tools/cmake/project.cmake)\nproject(espos)\n')
+        parser = self.project/'tools/python/espos_config.py'
+        parser.parent.mkdir(parents=True)
+        parser.write_text('# ESPOS_LVGL_CONFIGURATION v1\n')
+        for name in ['QemuDisplayEsp.cpp', 'QemuStartupEsp.cpp']:
+            shutil.copyfile(self.source/'Keyboard'/name, self.project/'Keyboard'/name)
+        original = {name: (self.project/name).read_bytes() for name in ['espos.yaml', 'sdkconfig']}
+        prepare(self.project, self.project)
+        overlay = yaml.safe_load((self.project/'.creator/qemu/config.yaml').read_text())
+        self.assertEqual(overlay['espos']['profile'], 'full')
+        self.assertEqual(overlay['lvgl']['width'], 800)
+        self.assertFalse(overlay['wifi']['enabled'])
+        self.assertFalse((self.project/'project.json').exists())
+        for name, content in original.items():
+            self.assertEqual((self.project/name).read_bytes(), content)
+
+    def test_missing_metadata_in_an_unrelated_project_is_rejected(self):
+        (self.project/'project.json').unlink()
+        with self.assertRaisesRegex(ValueError, 'source project itself'):
+            prepare(self.project, self.source)
+        self.assertFalse((self.project/'.creator').exists())
+
     def test_physical_display_profile_is_overridden_only_in_new_derived_config(self):
         import yaml
         parser = self.project/'tools/python/espos_config.py'
@@ -490,8 +515,9 @@ class ComponentRootSelectionTests(unittest.TestCase):
         shutil.copy2(firmware/'CMakeLists.txt', self.project/'CMakeLists.txt')
         parser = self.project/'tools/python/espos_config.py'
         parser.parent.mkdir(parents=True)
-        shutil.copy2(firmware/'tools/python/espos_config.py', parser)
-        shutil.copy2(firmware/'tools/python/boot_screen_assets.py', parser.parent/'boot_screen_assets.py')
+        # Keep the validator's sibling modules with it as its imports evolve.
+        for module in (firmware/'tools/python').glob('*.py'):
+            shutil.copy2(module, parser.parent/module.name)
         # Dependency resolution has its own integration tests. This fixture
         # executes component policy without initializing an external checkout.
         dependency = self.project/'tools/advanced_keyboard_dependency.cmake'

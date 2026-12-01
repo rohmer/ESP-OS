@@ -1442,6 +1442,9 @@
       "path": "ESPOS/components/Drivers/TWAI/TwaiController",
       "sdk_component_name": "espos_driver_twai_controller",
       "dependency_ids": [],
+      "test_dependency_ids": [
+        "driver_twai"
+      ],
       "sdk_requires": [
         "esp_driver_twai",
         "esp_driver_gpio",

@@ -32,6 +32,60 @@ json Document(bool keyboard=false){
     if(keyboard){auto* object=Serialization::ObjectSerializer::Create("advancedKeyboard");Require(object,"Cannot create Advanced Keyboard fixture");auto r=Serialization::ObjectSerializer::SerializeObject(object);r["oid"]=2;r["par"]=-1;r["advancedKeyboard"]["targetOid"]=1;objects.push_back(r);lv_obj_delete(object);}
     return {{"canvas",{{"width",800},{"height",480}}},{"obj",objects},{"variables",json::array()}};
 }
+struct SourceFixture : Fixture {
+    SourceFixture(){
+        fs::remove(project/"project.json");
+        Put(project/"CMakeLists.txt","cmake_minimum_required(VERSION 3.22)\nproject(ESPOS)\n");
+        Put(project/"tools/python/espos_config.py","# ESP-OS configuration validator fixture\n");
+        Put(project/"tools/advanced_keyboard_dependency.cmake","# explicit keyboard dependency fixture\n");
+        Put(project/"main/CMakeLists.txt","# source main component\n");
+        Put(project/"third_party/freertos/CMakeLists.txt","# bundled ESP-OS kernel fixture\n");
+    }
+};
+void TestSourceTargetHandoff(){
+    for(const auto* format:{"c","protobuf"}){
+        SourceFixture fixture;
+        const auto before=Snapshot(fixture.project);
+        Require(ESPOSExport::ValidateTarget(fixture.project).empty(),"A complete metadata-free ESP-OS source tree was rejected");
+        Require(Snapshot(fixture.project)==before,"Source target validation wrote project files");
+        const auto sent=ESPOSExport::Send(Document(),fixture.root,fixture.project,format);
+        Require(sent.componentDirectory==fixture.project/"components/GeneratedUI","Source handoff targeted the wrong project");
+        Require(!fs::exists(fixture.project/"project.json"),"Source handoff invented Creator ownership metadata");
+        Require(Get(fixture.project/"espos.yaml")==before.at("espos.yaml"),"Source handoff changed YAML/profile/display settings");
+        Require(Get(fixture.project/"main/main.cpp")==before.at("main/main.cpp")&&
+                Get(fixture.project/"main/CMakeLists.txt")==before.at("main/CMakeLists.txt")&&
+                Get(fixture.project/"CMakeLists.txt")==before.at("CMakeLists.txt"),"Source handoff changed application or root build files");
+        const auto marker=json::parse(Get(sent.componentDirectory/"espos-ui.json"));
+        Require(marker["integration"]==format&&marker["entry"]=="ui_init","Source handoff lost its requested integration format");
+        Require(fs::is_regular_file(sent.componentDirectory/"_espos/GeneratedUIStartup.cpp")&&
+                fs::is_regular_file(sent.componentDirectory/"espos_ui_sdkconfig.defaults"),"Source handoff omitted its startup/SDK requirements");
+        Require(fs::is_regular_file(sent.componentDirectory/(std::string(format)=="c"?"ui.c":"project.pb")),"Source handoff omitted C/Protobuf output");
+        Require(ESPOSExport::ValidateTarget(fixture.project).empty(),"Exported metadata-free source target could not reopen");
+    }
+}
+void TestSourceTargetProtection(){
+    SourceFixture fixture;
+    for(const auto* name:{"tools/python/espos_config.py","tools/advanced_keyboard_dependency.cmake","main/CMakeLists.txt",
+            "Keyboard/CMakeLists.txt","third_party/freertos/CMakeLists.txt"}){
+        const auto original=Get(fixture.project/name);fs::remove(fixture.project/name);
+        const auto before=Snapshot(fixture.project);
+        Require(!ESPOSExport::ValidateTarget(fixture.project).empty(),"An incomplete source target was accepted");
+        Fails([&]{ESPOSExport::Send(Document(),fixture.root,fixture.project);});
+        Require(Snapshot(fixture.project)==before,"Rejected source target export changed files");
+        Put(fixture.project/name,original);
+    }
+    const auto cmake=Get(fixture.project/"CMakeLists.txt");Put(fixture.project/"CMakeLists.txt","project(unrelated)\n");
+    Require(!ESPOSExport::ValidateTarget(fixture.project).empty(),"An unrelated metadata-free CMake project was accepted");
+    Put(fixture.project/"CMakeLists.txt",cmake);
+    for(const auto* metadata:{"{}\n","not JSON\n","[]\n",
+            "{\"format\":1,\"generator\":\"Other Tool\",\"name\":\"firmware\"}\n",
+            "{\"format\":1,\"generator\":\"ESPOS Project Creator\",\"name\":\"another-project\"}\n"}){
+        Put(fixture.project/"project.json",metadata);const auto before=Snapshot(fixture.project);
+        Require(!ESPOSExport::ValidateTarget(fixture.project).empty(),"Invalid generated metadata fell back to source acceptance");
+        Fails([&]{ESPOSExport::Send(Document(),fixture.root,fixture.project);});
+        Require(Snapshot(fixture.project)==before,"Invalid metadata source fallback changed files");
+    }
+}
 void TestSendAndReplace(){
     Fixture fixture;
     const auto original=Snapshot(fixture.project);
@@ -204,4 +258,4 @@ void TestForeignOrInvalidOutputIsPreserved(){
     Put(fixture.project/"project.json","{}\n");Require(!ESPOSExport::ValidateTarget(fixture.project).empty(),"An unrelated target was accepted");
 }
 }
-int main(){try{lv_init();auto* display=lv_display_create(800,480);TestSendAndReplace();TestKeyboardPredictionIsPortable();TestManagedKeyboardViewportExport();TestWholeScreenFitWithoutKeyboard();TestProtobufRuntimeHandoff();TestModernAndLegacyStyles();TestExternalImagesBecomePortable();TestForeignOrInvalidOutputIsPreserved();lv_display_delete(display);lv_deinit();std::cout<<"ESPOS C/Protobuf UI handoff, preserved source, startup, backups and embedded prediction tests passed\n";return 0;}catch(const std::exception& error){std::cerr<<error.what()<<'\n';return 1;}}
+int main(){try{lv_init();auto* display=lv_display_create(800,480);TestSourceTargetHandoff();TestSourceTargetProtection();TestSendAndReplace();TestKeyboardPredictionIsPortable();TestManagedKeyboardViewportExport();TestWholeScreenFitWithoutKeyboard();TestProtobufRuntimeHandoff();TestModernAndLegacyStyles();TestExternalImagesBecomePortable();TestForeignOrInvalidOutputIsPreserved();lv_display_delete(display);lv_deinit();std::cout<<"ESPOS C/Protobuf UI handoff, preserved source, startup, backups and embedded prediction tests passed\n";return 0;}catch(const std::exception& error){std::cerr<<error.what()<<'\n';return 1;}}

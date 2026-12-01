@@ -137,6 +137,37 @@ class FlashImageTests(unittest.TestCase):
                 self.assertEqual(command[command.index("-m") + 1], size)
                 self.assertEqual("driver=ssi_psram,property=is_octal,value=true" in command, octal)
 
+    def test_explicit_bundled_runtime_uses_its_data_and_paused_loopback_gdb(self):
+        exe = self.project / "bundled QEMU & tools/bin/qemu-system-xtensa.exe"
+        exe.parent.mkdir(parents=True); exe.write_bytes(b"fake executable")
+        data = exe.parent.parent / "share/qemu"; data.mkdir(parents=True)
+        with mock.patch.object(runner, "check_debug_port") as check, \
+             mock.patch.object(runner, "run_debug_console", return_value=0) as launch:
+            self.assertEqual(runner.main(["--project", str(self.project), "--qemu-executable", str(exe),
+                "--gdb-port", "3334", "--wait-gdb", "--debug-session", "test-session"]), 0)
+        check.assert_called_once_with(3334)
+        command = launch.call_args.args[0]
+        self.assertEqual(command[0], str(exe))
+        self.assertEqual(command[command.index("-L") + 1], str(data))
+        self.assertEqual(command[-3:], ["-S", "-gdb", "tcp:127.0.0.1:3334"])
+
+    def test_invalid_override_and_debug_flags_preserve_existing_images(self):
+        state = self.project / ".creator/qemu"; state.mkdir(parents=True)
+        flash = state / "flash.bin"; flash.write_bytes(b"existing image")
+        for extra in (["--qemu-executable", str(self.project / "missing.exe")],
+                      ["--wait-gdb", "--gdb-port", "0"], ["--wait-gdb", "--trace-port", "3333"],
+                      ["--wait-gdb", "--debug-session", "../unsafe"], ["--wait-gdb", "--debug-session", ""]):
+            with self.subTest(extra=extra), self.assertRaises((ValueError, OSError)):
+                runner.main(["--project", str(self.project), *extra])
+            self.assertEqual(flash.read_bytes(), b"existing image")
+
+    def test_busy_debug_port_fails_before_emulated_flash_mutation(self):
+        with socket.socket() as occupied:
+            occupied.bind(("127.0.0.1", 0)); occupied.listen(1)
+            with self.assertRaisesRegex(ValueError, "already in use"):
+                runner.main(["--project", str(self.project), "--wait-gdb", "--gdb-port", str(occupied.getsockname()[1])])
+        self.assertFalse((self.project / ".creator").exists())
+
 
 class FakeChannel:
     def __init__(self, replies):
@@ -282,6 +313,86 @@ class DisplayBridgeTests(unittest.TestCase):
         process.terminate.assert_called_once()
         qmp.close.assert_called_once()
         touch.close.assert_called_once()
+
+
+class DebugReadinessTests(unittest.TestCase):
+    def setUp(self):
+        self.temporary = tempfile.TemporaryDirectory(prefix="espos-qemu-debug-")
+        self.addCleanup(self.temporary.cleanup)
+        self.project = Path(self.temporary.name).resolve()
+        (self.project / ".creator/qemu").mkdir(parents=True)
+        self.args = SimpleNamespace(project=self.project, wait_gdb=True, gdb_port=3333, debug_session="owned-token")
+        self.process = mock.Mock(pid=123456)
+        self.process.poll.return_value = None
+        self.qmp = mock.Mock()
+        self.qmp.execute.return_value = {"running": False, "status": "prelaunch"}
+
+    def test_owned_qmp_readiness_writes_atomic_session_without_probing_gdb(self):
+        with mock.patch.object(runner.socket, "create_connection") as probe, mock.patch("builtins.print") as printed:
+            runner.publish_debug_ready(self.args, self.process, self.qmp)
+        probe.assert_not_called()
+        self.qmp.execute.assert_called_once_with("query-status")
+        ready = self.project / ".creator/qemu/debug-ready.json"
+        self.assertEqual(json.loads(ready.read_text()), {"session": "owned-token", "port": 3333, "pid": 123456})
+        printed.assert_called_once_with("ESPOS_QEMU_GDB_READY=3333", flush=True)
+        self.assertEqual([p.name for p in ready.parent.iterdir()], ["debug-ready.json"])
+        runner.clear_debug_ready(self.args, self.process)
+        self.assertFalse(ready.exists())
+
+    def test_no_ready_record_or_line_before_owned_qemu_initializes(self):
+        self.qmp.execute.return_value = None
+        with mock.patch("builtins.print") as printed:
+            with self.assertRaisesRegex(ValueError, "did not finish initializing"):
+                runner.publish_debug_ready(self.args, self.process, self.qmp)
+        printed.assert_not_called()
+        self.assertFalse((self.project / ".creator/qemu/debug-ready.json").exists())
+
+    def test_cleanup_does_not_delete_another_session_or_process_record(self):
+        destination = self.project / ".creator/qemu/debug-ready.json"
+        for data in ({"session": "another", "pid": 123456}, {"session": "owned-token", "pid": 987654}, []):
+            destination.write_text(json.dumps(data))
+            runner.clear_debug_ready(self.args, self.process)
+            self.assertEqual(json.loads(destination.read_text()), data)
+
+    def test_redirected_ready_record_is_rejected_without_touching_target(self):
+        outside = self.project / "outside-record.json"; outside.write_text("keep")
+        try:
+            (self.project / ".creator/qemu/debug-ready.json").symlink_to(outside)
+        except OSError as error:
+            self.skipTest("Cannot create a file symlink: " + str(error))
+        with self.assertRaisesRegex(ValueError, "readiness path redirects"):
+            runner.publish_debug_ready(self.args, self.process, self.qmp)
+        runner.clear_debug_ready(self.args, self.process)
+        self.assertEqual(outside.read_text(), "keep")
+
+    def test_debug_console_owns_qmp_and_cleans_only_its_own_session(self):
+        self.process.wait.return_value = 0
+        self.process.terminate.side_effect = lambda: setattr(self.process.poll, "return_value", 0)
+        with mock.patch.object(runner.subprocess, "Popen", return_value=self.process), \
+             mock.patch.object(runner, "connect_local", return_value=mock.Mock()) as connect, \
+             mock.patch.object(runner, "QmpClient", return_value=self.qmp), mock.patch("builtins.print"):
+            self.assertEqual(runner.run_debug_console(["qemu.exe", "-S"], self.args), 0)
+        self.assertNotEqual(connect.call_args.args[0], 3333, "Only QMP may be probed, never the GDB listener")
+        self.qmp.close.assert_called_once()
+        self.assertFalse((self.project / ".creator/qemu/debug-ready.json").exists())
+
+    def test_paused_graphics_reports_ready_and_waits_for_its_first_frame(self):
+        viewer, touch = mock.Mock(), mock.Mock()
+        viewer.poll.return_value = 0; viewer.returncode = 0
+        viewer.stdout = io.StringIO("")
+        self.process.terminate.side_effect = lambda: setattr(self.process.poll, "return_value", 0)
+        self.args.headless = False; self.args.viewer_executable = self.project / "runtime/viewer.exe"
+        self.args.viewer_headless = False; self.args.viewer_input_script = None; self.args.viewer_screenshot = None
+        with mock.patch.object(runner.subprocess, "Popen", side_effect=[self.process, viewer]) as launch, \
+             mock.patch.object(runner, "connect_local", return_value=touch), \
+             mock.patch.object(runner, "QmpClient", return_value=self.qmp), \
+             mock.patch.object(runner, "publish_frame", side_effect=[ValueError("Display not initialized at reset"), True]) as frames, \
+             mock.patch.object(runner.time, "sleep"), mock.patch("builtins.print") as printed:
+            self.assertEqual(runner.run_graphics(["qemu.exe", "-S"], self.args), 0)
+        self.assertEqual(frames.call_count, 2)
+        self.assertEqual(launch.call_args_list[1].kwargs["cwd"], self.args.viewer_executable.parent)
+        printed.assert_any_call("ESPOS_QEMU_GDB_READY=3333", flush=True)
+        self.assertFalse((self.project / ".creator/qemu/debug-ready.json").exists())
 
 
 class TraceRelayTests(unittest.TestCase):

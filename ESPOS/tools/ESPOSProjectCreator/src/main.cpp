@@ -95,6 +95,17 @@ int run(const std::vector<std::string>& arguments) {
     const auto settings = no_settings ? std::filesystem::path{} : default_settings_path();
     if (!no_settings) options = load_settings(settings, options);
     auto host = no_settings ? HostPreferences{} : load_host_preferences(settings);
+    // Loading is a read-only base layer. Apply every explicit CLI setting in
+    // the normal pass below, even when it precedes --load-project.
+    std::filesystem::path project_to_load;
+    for (size_t i = 1; i < arguments.size(); ++i) {
+        if (arguments[i] != "--load-project") continue;
+        if (++i >= arguments.size()) throw std::runtime_error("Missing value for --load-project");
+        if (!project_to_load.empty()) throw std::runtime_error("Specify --load-project only once.");
+        project_to_load = std::filesystem::u8path(arguments[i]);
+        if (project_to_load.empty()) throw std::runtime_error("Select a project directory for --load-project.");
+    }
+    if (!project_to_load.empty()) options = load_project_options(project_to_load, options);
     for (size_t i = 1; i < arguments.size(); ++i) {
         const auto& key = arguments[i];
         const auto value = [&]() -> const std::string& {
@@ -206,6 +217,7 @@ int run(const std::vector<std::string>& arguments) {
             if (!detail::valid_lvgl_psram_mode(options.lvgl_psram_mode)) throw std::runtime_error("LVGL PSRAM mode must be automatic, quad or octal");
             continue;
         }
+        if (key == "--load-project") { value(); continue; }
         if (key == "--source") options.source_root = std::filesystem::u8path(value());
         else if (key == "--output") options.output_parent = std::filesystem::u8path(value());
         else if (key == "--name") options.project_name = value();
@@ -399,6 +411,7 @@ int run(const std::vector<std::string>& arguments) {
         else if (key == "--help" || key == "-h") {
             std::cout << "ESPOS Project Creator\n"
                 "  --source DIR    ESPOS firmware baseline\n"
+                "  --load-project DIR  Load existing project settings before explicit overrides (read only)\n"
                 "  --output DIR    Existing parent for the new project\n"
                 "  --name NAME     Project directory and application name\n"
                 "  --target CHIP   ESP32 processor (default esp32s3; see list below)\n"

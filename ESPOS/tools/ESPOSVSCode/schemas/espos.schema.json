@@ -1,0 +1,303 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "ESP-OS project configuration",
+  "description": "Editor completion for ESP-OS espos.yaml. Run ESP-OS: Validate Project Configuration for authoritative target, dependency, pin, path and credential validation. Unknown fields are left available for newer ESP-OS versions.",
+  "type": "object",
+  "required": ["espos"],
+  "properties": {
+    "espos": {
+      "type": "object",
+      "required": ["name"],
+      "description": "Project identity and startup profile. The target processor is selected in the generated build configuration.",
+      "properties": {
+        "name": {"type": "string", "pattern": "^[a-z0-9][a-z0-9_-]{0,62}$", "description": "Project name: 1–63 lowercase ASCII letters, digits, underscores or hyphens; start with a letter or digit.", "examples": ["my_espos"]},
+        "profile": {"type": "string", "enum": ["minimal", "full"], "default": "full", "description": "Minimal omits keyboard, display and configured I2C startup. Full enables the application startup graph; LVGL remains optional."}
+      }
+    },
+    "wifi": {
+      "type": "object",
+      "description": "Wi-Fi support. Defaults to enabled for Full and disabled for Minimal. Credentials are provisioned separately and retained on the device.",
+      "properties": {"enabled": {"type": "boolean", "description": "Include Wi-Fi startup. Required by automatic network services."}}
+    },
+    "libraries": {
+      "type": "object",
+      "description": "Include caller-started library APIs. Automatic service settings below may also enable dependencies. Grasp and Aspect dependencies are resolved by native generation.",
+      "properties": {
+        "task_scheduler": {"type": "boolean", "default": false, "description": "Named-task wrapper; boot cron scheduling is built in independently."},
+        "grasp": {"type": "boolean", "default": true, "description": "Grasp memory ownership and internal/PSRAM allocation APIs."},
+        "vault": {"type": "boolean", "default": false, "description": "Password hashing library."},
+        "amqp": {"type": "boolean", "default": false, "description": "AMQP 0-9-1 client library."},
+        "coap": {"type": "boolean", "default": false, "description": "CoAP protocol library."},
+        "dds": {"type": "boolean", "default": false, "description": "DDS-XRCE client library."},
+        "lwm2m": {"type": "boolean", "default": false, "description": "LwM2M client, DTLS and bootstrap provisioning APIs."},
+        "websocket": {"type": "boolean", "default": false, "description": "WebSocket client/server APIs, including TLS."},
+        "esphome_api": {"type": "boolean", "default": false, "description": "ESPHome native API integration for Home Assistant."},
+        "mqtt": {"type": "boolean", "default": false, "description": "ESP-OS MQTT client API."},
+        "mqtt_agent": {"type": "boolean", "default": false, "description": "ESP-OS MQTT Agent API; also includes MQTT."},
+        "sntp": {"type": "boolean", "default": false, "description": "SNTP time synchronization API. Use the sntp section for automatic startup and daily sync."},
+        "ddns": {"type": "boolean", "default": false, "description": "Direct RFC 2136 DNS update API."},
+        "upnp": {"type": "boolean", "default": false, "description": "UPnP local discovery and announcement API."},
+        "fat_filesystem": {"type": "boolean", "default": false, "description": "Native ESP-IDF FAT filesystem. Configure mounting in fat_filesystem."},
+        "ota_manager": {"type": "boolean", "default": false, "description": "OTA update manager API."},
+        "runtime_settings": {"type": "boolean", "default": false, "description": "Persistent runtime settings API."},
+        "diagnostics": {"type": "boolean", "default": false, "description": "Diagnostics API."},
+        "app_state": {"type": "boolean", "default": false, "description": "Application state/event API."},
+        "mdns_service": {"type": "boolean", "default": false, "description": "mDNS service API."},
+        "http_service": {"type": "boolean", "default": false, "description": "Authenticated HTTP administration service API."},
+        "mqtt_outbox": {"type": "boolean", "default": false, "description": "Persistent MQTT outbox API."},
+        "core_mqtt": {"type": "boolean", "default": false, "description": "Legacy coreMQTT selection; prefer mqtt for the ESP-OS API."},
+        "core_mqtt_agent": {"type": "boolean", "default": false, "description": "Legacy coreMQTT Agent selection; prefer mqtt_agent for the ESP-OS API."},
+        "core_sntp": {"type": "boolean", "default": false, "description": "Legacy coreSNTP protocol-only selection."},
+        "core_json": {"type": "boolean", "default": false, "description": "Legacy coreJSON selection."},
+        "core_pkcs11": {"type": "boolean", "default": false, "description": "Legacy corePKCS11 selection."}
+      }
+    },
+    "lvgl": {
+      "type": "object",
+      "description": "LVGL display setup. Enabled display support requires the Full profile. Board-specific dimensions and target capabilities are checked by the native validator.",
+      "properties": {
+        "enabled": {"type": "boolean", "default": false},
+        "board": {"type": "string", "enum": ["automatic", "custom", "crowpanel_p4", "crowpanel_advance_7_s3"], "default": "automatic", "description": "Automatic selects CrowPanel P4 on ESP32-P4 and custom on other targets. CrowPanel Advance 7 is ESP32-S3, 800×480; CrowPanel P4 is 1024×600."},
+        "width": {"type": "integer", "minimum": 64, "maximum": 4096, "description": "Physical display width. Defaults to 800 for CrowPanel Advance 7, otherwise 1024.", "examples": [800, 1024]},
+        "height": {"type": "integer", "minimum": 64, "maximum": 4096, "description": "Physical display height. Defaults to 480 for CrowPanel Advance 7, otherwise 600.", "examples": [480, 600]},
+        "rotation": {"type": "integer", "enum": [0, 90, 180, 270], "default": 0, "description": "Logical display rotation in degrees."},
+        "buffer_lines": {"type": "integer", "minimum": 1, "maximum": 128, "description": "Draw buffer height, no greater than physical display height. Defaults to 40 for CrowPanel Advance 7, otherwise 16."},
+        "double_buffer": {"type": "boolean", "description": "Use two draw buffers. Defaults to true for CrowPanel Advance 7, false for other boards."},
+        "draw_buffers_in_psram": {"type": "boolean", "default": false, "description": "Allocate LVGL draw buffers in PSRAM through Grasp. Otherwise use internal RAM. Requires a PSRAM-capable processor and module."},
+        "psram_mode": {"type": "string", "enum": ["automatic", "quad", "octal"], "default": "automatic", "description": "Explicit quad/octal selection applies to custom ESP32-S3 displays. Board presets select their own mode."}
+      }
+    },
+    "boot_screen": {
+      "type": "object",
+      "description": "Brand the live Aspect startup screen when LVGL is enabled. Startup progress and status remain live.",
+      "properties": {
+        "title": {"type": "string", "minLength": 1, "maxLength": 96, "default": "ESP-OS", "description": "Nonempty title, at most 96 UTF-8 bytes without control characters."},
+        "logo": {"type": "string", "default": "", "description": "PNG logo path, relative to espos.yaml or absolute. Empty uses the built-in appearance; the native validator checks the PNG."},
+        "colors": {
+          "type": "object",
+          "description": "Quoted #RRGGBB colors. Quote the value so YAML does not treat # as a comment.",
+          "properties": {
+            "background": {"$ref": "#/definitions/color", "default": "#091722"},
+            "title": {"$ref": "#/definitions/color", "default": "#f1f7fb"},
+            "text": {"$ref": "#/definitions/color", "default": "#d4e0e8"},
+            "muted": {"$ref": "#/definitions/color", "default": "#7e9aa9"},
+            "bar_background": {"$ref": "#/definitions/color", "default": "#203542"},
+            "bar": {"$ref": "#/definitions/color", "default": "#45cdb1"},
+            "error": {"$ref": "#/definitions/color", "default": "#f17979"}
+          }
+        }
+      }
+    },
+    "trace": {
+      "type": "object",
+      "properties": {
+        "enabled": {"type": "boolean", "default": false, "description": "Enable the task/event trace recorder."},
+        "buffer_events": {"type": "integer", "minimum": 128, "maximum": 4096, "default": 1024, "description": "Trace ring capacity, in events, allocated in internal RAM."},
+        "stream": {"type": "boolean", "default": false, "description": "Stream trace events to the console when tracing is enabled."}
+      }
+    },
+    "sntp": {
+      "type": "object",
+      "description": "Optional automatic time synchronization after Wi-Fi readiness. Enable startup sync or daily sync when enabled; library-only mode uses libraries.sntp.",
+      "properties": {
+        "enabled": {"type": "boolean", "default": false},
+        "server": {"type": "string", "minLength": 1, "maxLength": 253, "default": "pool.ntp.org", "description": "ASCII DNS hostname or IPv4 address; do not include a URL scheme."},
+        "sync_on_startup": {"type": "boolean", "default": true},
+        "daily_sync": {"type": "boolean", "default": true, "description": "Schedule another time sync every 24 hours."},
+        "timeout_ms": {"type": "integer", "minimum": 1000, "maximum": 120000, "default": 15000}
+      }
+    },
+    "ddns": {
+      "type": "object",
+      "description": "Automatic direct RFC 2136 updates after Wi-Fi readiness. The current client has no TSIG; enabled mode requires explicit allow_unsigned_updates on a trusted network.",
+      "properties": {
+        "enabled": {"type": "boolean", "default": false},
+        "server": {"type": "string", "default": "", "description": "Numeric unicast IPv4 or unscoped IPv6 address of the DNS server. Required when enabled."},
+        "port": {"type": "integer", "minimum": 1, "maximum": 65535, "default": 53},
+        "zone": {"type": "string", "default": "", "maxLength": 254, "description": "ASCII DNS update zone, e.g. example.net. Required when enabled."},
+        "hostname": {"type": "string", "default": "", "maxLength": 254, "description": "Device DNS name inside the selected zone. Required when enabled."},
+        "ttl_seconds": {"type": "integer", "minimum": 0, "maximum": 2147483647, "default": 300},
+        "refresh_seconds": {"type": "integer", "minimum": 30, "maximum": 86400, "default": 300},
+        "timeout_ms": {"type": "integer", "minimum": 1, "maximum": 120000, "default": 3000},
+        "protocol": {"type": "string", "enum": ["tcp", "udp"], "default": "tcp"},
+        "allow_unsigned_updates": {"type": "boolean", "default": false, "description": "Explicitly allow DNS UPDATE without TSIG authentication."}
+      }
+    },
+    "upnp": {
+      "type": "object",
+      "description": "Automatic local device discovery/announcements after Wi-Fi readiness. The HTTP description port must differ from the administration service port.",
+      "properties": {
+        "enabled": {"type": "boolean", "default": false},
+        "device_name": {"type": "string", "minLength": 1, "maxLength": 128, "default": "ESP-OS", "description": "Device display name, at most 128 UTF-8 bytes without control characters."},
+        "http_port": {"type": "integer", "minimum": 1, "maximum": 65535, "default": 8080},
+        "max_age_seconds": {"type": "integer", "minimum": 1800, "maximum": 86400, "default": 1800}
+      }
+    },
+    "mqtt": {
+      "type": "object",
+      "description": "Automatic MQTT Agent connection after Wi-Fi readiness. TLS verification uses the configured CA file. Store password contents in a project-local ignored file, not in this YAML or VS Code settings.",
+      "properties": {
+        "enabled": {"type": "boolean", "default": false},
+        "broker": {"type": "string", "default": "", "description": "Broker DNS hostname or IP address, without a URL scheme or port. Required when enabled."},
+        "port": {"type": "integer", "minimum": 1, "maximum": 65535, "description": "Defaults to 8883 with TLS or 1883 without TLS."},
+        "client_id": {"type": "string", "maxLength": 128, "default": "", "description": "Optional MQTT client ID; at most 128 UTF-8 bytes."},
+        "username": {"type": "string", "maxLength": 128, "default": "", "description": "Optional MQTT username; at most 128 UTF-8 bytes."},
+        "password_file": {"type": "string", "default": "", "description": "Path to an ignored file containing raw UTF-8 password bytes without a newline. Resolved relative to espos.yaml."},
+        "tls": {"type": "boolean", "default": true},
+        "sync_time": {"type": "boolean", "default": true, "description": "Enable startup SNTP for certificate verification when MQTT TLS is enabled."},
+        "ca_certificate": {"type": "string", "default": "", "description": "PEM CA certificate file; required for enabled TLS. Relative to espos.yaml or absolute."},
+        "tls_server_name": {"type": "string", "default": "", "description": "Optional DNS/IP identity used for TLS verification."},
+        "allow_plaintext_credentials": {"type": "boolean", "default": false, "description": "Explicitly allow username/password authentication without TLS."},
+        "keepalive_seconds": {"type": "integer", "minimum": 1, "maximum": 65535, "default": 60},
+        "connect_timeout_ms": {"type": "integer", "minimum": 1, "maximum": 120000, "default": 5000},
+        "retry_seconds": {"type": "integer", "minimum": 1, "maximum": 3600, "default": 5},
+        "poll_interval_ms": {"type": "integer", "minimum": 1, "maximum": 1000, "default": 20}
+      }
+    },
+    "fat_filesystem": {
+      "type": "object",
+      "description": "Native ESP-IDF FAT mount configuration. Enable libraries.fat_filesystem to mount at boot. Target-specific routing and pin conflicts are checked by native validation.",
+      "properties": {
+        "backend": {"type": "string", "enum": ["internal_flash", "sdmmc", "sdspi"], "default": "internal_flash"},
+        "mount_path": {"type": "string", "minLength": 2, "maxLength": 13, "default": "/fat", "description": "Absolute non-root mount path, 2–13 UTF-8 bytes; no repeated/trailing slashes or dot segments."},
+        "partition_label": {"type": "string", "pattern": "^[A-Za-z0-9_][A-Za-z0-9_-]{0,15}$", "default": "storage"},
+        "partition_size_kib": {"type": "integer", "minimum": 64, "maximum": 16384, "multipleOf": 4, "default": 512, "description": "Internal flash partition size in KiB, in multiples of 4."},
+        "content_directory": {"type": "string", "default": "", "description": "Host directory to provision as FAT contents during build/upload. Requires the enabled internal_flash backend. Empty preserves existing device data. Relative paths resolve from espos.yaml."},
+        "sdmmc": {
+          "type": "object",
+          "properties": {
+            "width": {"type": "integer", "enum": [1, 4], "default": 1},
+            "slot": {"type": "integer", "minimum": -1, "maximum": 1, "default": -1, "description": "-1 selects the target's default SDMMC slot."},
+            "clk": {"$ref": "#/definitions/sdPin"},
+            "cmd": {"$ref": "#/definitions/sdPin"},
+            "d0": {"$ref": "#/definitions/sdPin"},
+            "d1": {"$ref": "#/definitions/sdPin"},
+            "d2": {"$ref": "#/definitions/sdPin"},
+            "d3": {"$ref": "#/definitions/sdPin"}
+          }
+        },
+        "sdspi": {
+          "type": "object",
+          "properties": {
+            "host": {"type": "integer", "enum": [2, 3], "default": 2, "description": "SPI host number; availability depends on the target."},
+            "clk": {"$ref": "#/definitions/sdPin"},
+            "mosi": {"$ref": "#/definitions/sdPin"},
+            "miso": {"$ref": "#/definitions/sdPin"},
+            "cs": {"$ref": "#/definitions/sdPin"}
+          }
+        }
+      }
+    },
+    "services": {
+      "type": "object",
+      "description": "Optional automatically started services. Disabled settings leave their included APIs caller-started. The native validator resolves prerequisites and validates files/partitions.",
+      "properties": {
+        "ota_manager": {
+          "type": "object",
+          "properties": {
+            "enabled": {"type": "boolean", "default": false},
+            "url": {"type": "string", "maxLength": 1023, "default": "", "description": "HTTPS firmware URL without embedded credentials or a fragment."},
+            "ca_certificate": {"type": "string", "default": "", "description": "Optional PEM CA file path."},
+            "require_signed": {"type": "boolean", "default": true},
+            "auto_reboot": {"type": "boolean", "default": false},
+            "flash_capacity_mib": {"type": "integer", "enum": [2, 4, 8, 16, 32, 64, 128], "default": 4},
+            "slot_size_kib": {"type": "integer", "default": 0, "anyOf": [{"const": 0}, {"minimum": 512, "maximum": 65536, "multipleOf": 64}], "description": "0 selects automatic sizing; otherwise a multiple of 64 KiB, at least 512 KiB."}
+          }
+        },
+        "runtime_settings": {
+          "type": "object",
+          "properties": {
+            "enabled": {"type": "boolean", "default": false},
+            "partition": {"type": "string", "pattern": "^[A-Za-z0-9_-]{1,15}$", "default": "nvs"},
+            "namespace": {"type": "string", "pattern": "^[A-Za-z0-9_-]{1,15}$", "not": {"const": "espos_secrets"}, "default": "espos_cfg", "description": "Public settings namespace; must differ from espos_secrets."},
+            "require_encryption": {"type": "boolean", "default": false}
+          }
+        },
+        "diagnostics": {
+          "type": "object",
+          "properties": {
+            "enabled": {"type": "boolean", "default": false},
+            "interval_ms": {"type": "integer", "minimum": 100, "maximum": 3600000, "default": 1000},
+            "watchdog_timeout_ms": {"type": "integer", "minimum": 0, "maximum": 60000, "default": 0},
+            "core_dump": {"type": "boolean", "default": false}
+          }
+        },
+        "app_state": {
+          "type": "object",
+          "properties": {
+            "enabled": {"type": "boolean", "default": false},
+            "queue_capacity": {"type": "integer", "minimum": 1, "maximum": 128, "default": 32}
+          }
+        },
+        "mdns_service": {
+          "type": "object",
+          "properties": {
+            "enabled": {"type": "boolean", "default": false},
+            "hostname": {"type": "string", "pattern": "^[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?$", "default": "esp-os", "description": "A single ASCII DNS label, without .local."},
+            "instance": {"type": "string", "minLength": 1, "maxLength": 63, "default": "ESP-OS", "description": "mDNS instance name, at most 63 UTF-8 bytes."}
+          }
+        },
+        "http_service": {
+          "type": "object",
+          "properties": {
+            "enabled": {"type": "boolean", "default": false},
+            "port": {"type": "integer", "minimum": 1, "maximum": 65535, "default": 8081},
+            "tls": {"type": "boolean", "default": false},
+            "server_certificate": {"type": "string", "default": "", "description": "PEM server certificate file; required when this service uses TLS."},
+            "private_key_file": {"type": "string", "default": "", "description": "Ignored file with an unencrypted PEM private key; required for TLS."},
+            "token_file": {"type": "string", "default": "", "description": "Ignored file with a 32–96 visible ASCII byte authentication token; required when enabled."}
+          }
+        },
+        "mqtt_outbox": {
+          "type": "object",
+          "description": "Automatic mode requires configured MQTT Agent and a directory inside the configured FAT mount.",
+          "properties": {
+            "enabled": {"type": "boolean", "default": false},
+            "directory": {"type": "string", "minLength": 2, "maxLength": 160, "default": "/fat/mqtt-outbox", "description": "Absolute directory inside the configured FAT mount without traversal."},
+            "max_bytes": {"type": "integer", "minimum": 4096, "maximum": 16777216, "default": 262144, "description": "For internal FAT, automatic mode permits at most half the partition for journals."},
+            "max_records": {"type": "integer", "minimum": 1, "maximum": 4096, "default": 256},
+            "retry_ms": {"type": "integer", "minimum": 100, "maximum": 3600000, "default": 1000}
+          }
+        }
+      }
+    },
+    "i2c": {
+      "type": "array",
+      "maxItems": 2,
+      "default": [],
+      "description": "Configured I2C buses for the Full profile. The current validator accepts at most two; CrowPanel Advance 7 reserves one for its display/touch controller.",
+      "items": {
+        "type": "object",
+        "required": ["id", "sda", "scl"],
+        "properties": {
+          "id": {"$ref": "#/definitions/identifier"},
+          "sda": {"type": "integer", "minimum": 0, "maximum": 48, "description": "SDA GPIO. The native validator checks available pins and conflicts."},
+          "scl": {"type": "integer", "minimum": 0, "maximum": 48, "description": "SCL GPIO. The native validator checks available pins and conflicts."},
+          "frequency": {"type": "integer", "minimum": 10000, "maximum": 400000, "default": 100000, "description": "I2C bus speed in Hz."},
+          "pullups": {"type": "boolean", "default": true}
+        }
+      }
+    },
+    "drivers": {
+      "type": "array",
+      "default": [],
+      "description": "Configured I2C sensor drivers for the Full profile. GPIO, PWM, RMT, PCNT, ADC, DAC, GPTimer and TWAI are code-only APIs.",
+      "items": {
+        "type": "object",
+        "required": ["platform", "id", "i2c_id"],
+        "properties": {
+          "platform": {"type": "string", "enum": ["sparkfun_gnss", "bme680", "sht4x"]},
+          "id": {"$ref": "#/definitions/identifier"},
+          "i2c_id": {"$ref": "#/definitions/identifier", "description": "ID of a configured bus in the i2c list."},
+          "address": {"type": "integer", "minimum": 8, "maximum": 119, "description": "7-bit address. Defaults: sparkfun_gnss 0x42, bme680 0x77, sht4x 0x44."},
+          "uuid": {"type": "string", "description": "Optional UUID string. When omitted, ESP-OS derives a stable UUID from project and driver IDs."}
+        }
+      }
+    }
+  },
+  "definitions": {
+    "color": {"type": "string", "pattern": "^#[0-9A-Fa-f]{6}$", "description": "Quoted #RRGGBB color."},
+    "identifier": {"type": "string", "pattern": "^[A-Za-z][A-Za-z0-9_]*$", "description": "Unique ID starting with a letter; ASCII letters, digits and underscores only."},
+    "sdPin": {"type": "integer", "minimum": -1, "maximum": 63, "default": -1, "description": "GPIO number; -1 means unconfigured. Active SD signals require valid target pins, checked by native validation."}
+  }
+}

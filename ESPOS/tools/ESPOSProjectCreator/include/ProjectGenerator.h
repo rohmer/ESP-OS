@@ -149,6 +149,12 @@ bool load_service_configuration(const fs::path& project_directory, Options& opti
 // display port; fixed panel presets also require their matching ESP32 processor.
 std::string validate_lvgl_configuration(const Options& options);
 bool load_lvgl_configuration(const fs::path& project_directory, Options& options);
+// Loads an existing Creator project's portable settings without changing files,
+// starting services, or replacing host tool preferences. Only source_root is
+// inherited from defaults; all project fields come from validated metadata.
+// Local credentials remain private and are not marked as replacement inputs.
+// Throws on incomplete/foreign/malformed projects, leaving defaults untouched.
+Options load_project_options(const fs::path& project_directory, const Options& defaults = {});
 Result generate(const Options& options,
                 std::function<void(const Progress&)> progress = {},
                 const std::atomic_bool* cancel = nullptr);

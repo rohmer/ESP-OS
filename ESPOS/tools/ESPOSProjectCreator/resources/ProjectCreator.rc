@@ -1,3 +1,31 @@
 #include "resource.h"
+#include <winver.h>
 
 IDI_ESPOS_PROJECT_CREATOR ICON "espos-project-creator.ico"
+
+VS_VERSION_INFO VERSIONINFO
+FILEVERSION 0,9,6,1
+PRODUCTVERSION 0,9,6,1
+FILEFLAGSMASK VS_FFI_FILEFLAGSMASK
+FILEFLAGS 0
+FILEOS VOS_NT_WINDOWS32
+FILETYPE VFT_APP
+FILESUBTYPE 0
+BEGIN
+    BLOCK "StringFileInfo"
+    BEGIN
+        BLOCK "040904B0"
+        BEGIN
+            VALUE "FileDescription", "ESP-OS Project Creator"
+            VALUE "FileVersion", "0.9.6.1"
+            VALUE "InternalName", "ESPOSProjectCreator"
+            VALUE "OriginalFilename", "ESPOSProjectCreator.exe"
+            VALUE "ProductName", "ESP-OS"
+            VALUE "ProductVersion", "0.9.6.1"
+        END
+    END
+    BLOCK "VarFileInfo"
+    BEGIN
+        VALUE "Translation", 0x0409, 1200
+    END
+END

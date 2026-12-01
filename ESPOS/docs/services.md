@@ -43,7 +43,7 @@ and device firmware necessarily contain the selected credentials.
 
 | Route | Method | Behavior |
 |---|---|---|
-| `/api/status` | GET | Uptime, memory, reset reason, counters, runtime config error and OTA state/result/progress |
+| `/api/status` | GET | Uptime, free/minimum heap and PSRAM, largest block, internal RAM, sampled task stack high-water mark, reset reason, counters, runtime config error and OTA state/result/progress |
 | `/api/settings?key=app` | GET | Read a public record; secret reads are denied |
 | `/api/settings?key=app&schema=1` | PUT | Atomically save bounded JSON (2048 bytes, depth 16) |
 | `/api/settings?key=mqtt` | PUT | Save public MQTT overrides and reload the session in the background |
@@ -51,9 +51,67 @@ and device firmware necessarily contain the selected credentials.
 | `/api/settings?key=wifi&secret=1` | PUT | Queue `{ "ssid": "network", "password": "..." }`; return 202/reboot-required |
 | `/api/state?key=room/temperature` | PUT | Queue bounded UTF-8 text for widgets/application consumers |
 | `/api/files?path=example.txt` | GET | Stream a relative FAT file, up to 64 KiB; reject traversal |
+| `/api/files/list?path=assets` | GET | List up to 64 direct FAT directory entries; empty path selects the mount root |
+| `/api/files?path=example.txt` | PUT | Stage and flush a binary upload of at most 64 KiB, then publish it in the same directory |
+| `/api/files?path=example.txt` | DELETE | Delete one regular FAT file; directory and recursive removal are rejected |
+| `/api/scheduler` | GET | Snapshot up to 16 managed task records and 16 cron jobs, with a truncation indicator |
+| `/api/scheduler` | POST | Cooperatively pause, resume or stop an existing cron job |
 | `/api/crash` | GET | Stream a stored crash report, up to 64 KiB; do not erase it |
 | `/api/update` | POST | Request the plain-text HTTPS URL in the body, or the default URL when empty |
 | `/api/reboot` | POST | Explicitly schedule reboot after returning the response |
+
+### Files and scheduler management
+
+These administration routes use the same bearer authentication and optional TLS
+as status and settings. Authentication occurs before reading an upload body.
+The HTTP server accepts up to 65,536 request bytes to support binary uploads;
+settings still accept at most 2,048 bytes, scheduler commands at most 512 bytes
+and four JSON nesting levels, and application state keeps its own value limit.
+Filesystem work runs in the HTTP server's task rather than an LVGL or MQTT
+callback. File-management requests are serialized with each other.
+
+File paths are relative to the configured FAT mount. Absolute paths, drive
+prefixes, backslashes, empty/`.`/`..` components, control characters and internal
+`.espos-upload-` names are rejected. Native fixtures also reject symbolic links
+at each path component; the target FAT filesystem has no symbolic links.
+Listing skips internal staging files and links and returns this shape:
+
+```json
+{"entries":[{"name":"logo.bin","path":"assets/logo.bin","directory":false,"size":1234}],"truncated":false}
+```
+
+Directories are listed directly, without recursive traversal. A directory must
+already exist before uploading a file into it. Downloads and uploads retain a
+64 KiB limit; oversized uploads leave the existing file unchanged. Uploads use
+an exclusively created staging file in the destination's directory and flush
+and sync it before renaming. POSIX hosts replace the target by atomic rename.
+FAT does not support atomic overwrite: replacement uses a same-volume backup
+and restores it on an ordinary publication failure. A power loss during that
+FAT replacement window can leave the original in a `.espos-upload-*.tmp.bak`
+recovery file. An unrecoverable I/O error retains that backup rather than
+deleting the original. This protocol is not a power-loss transaction for FAT.
+
+The scheduler snapshot contains `tasks`, `jobs`, `truncated` and a `cron`
+service-status object. Managed task records include name, state, configured
+`stack_bytes`, priority, core, period ticks and execution count. This is the
+configured stack budget, not a per-task high-water measurement. Cron records
+include name, state, schedule, run/skip counters, next due time, callback/clock
+flags and last error. Intervals and monotonic due times use microseconds;
+calendar times use UTC Unix seconds. Task IDs, job IDs and unsigned 64-bit
+counters/times are decimal strings so JavaScript clients do not lose precision.
+Snapshot arrays are bounded and set `truncated` when more records exist.
+
+```json
+{"kind":"cron","id":"42","action":"pause"}
+```
+
+Actions are `pause`, `resume` and `stop`. A positive JSON integer ID is accepted
+only within JavaScript's safe-integer range; decimal strings support the full
+unsigned 64-bit range. Invalid commands return 400, unknown jobs 404, stopped
+jobs that cannot resume 409, and backend failures 503. Pause and stop retain
+the scheduler's cooperative semantics: they wake an interrupted job delay and
+prevent future invocations, while an active callback returns normally. This
+route does not kill tasks or expose task priority/affinity changes.
 
 MQTT public fields are `broker`, `port`, `client_id`, `tls`, `server_name` and
 `allow_plaintext_credentials`. Authentication belongs in the secret `mqtt_auth`
