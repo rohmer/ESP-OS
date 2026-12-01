@@ -5,6 +5,7 @@
 - Package ESP-OS release 0.9.6.1 with the updated LVGL UI Creator and canonical AdvancedKeyboard dependency.
 - Include maintained offensive-word lists in clean builds, with the default-enabled filter in all generation screens.
 - Keep release distributions limited to installable packages. The extension uses SemVer 0.9.6+1 internally for the four-part ESP-OS release number.
+- Include the standalone Corpus Workbench setup in both release pages and discover its per-user installation from Open Corpus Tools.
 
 ## 0.7.1
 

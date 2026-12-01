@@ -181,6 +181,13 @@ Only explicit controls issue settings, update, reboot, scheduler or filesystem m
 
 **Open Corpus Tools** provides launchers for Corpus Workbench, Corpus Crawler, Wikipedia Corpus, NgramTrie UI, Keyboard Simulator, GBU Fuzzer and GBU Tester/Regression. They use existing saved settings/file selectors. These .NET tools come from the selected ESP-OS checkout and its pinned AdvancedKeyboard dependency; unlike QEMU/UI Creator/Trace, their binaries are not copied into the VSIX. A missing executable can be built from its available project when you explicitly launch it. Configure `espos.desktopToolPaths` for alternate built executables.
 
+Both project releases include a separate **Corpus Workbench setup** installer,
+containing the desktop tools and their runtime. After installing it, **Open
+Corpus Tools → Corpus Workbench** also detects the per-user installation under
+`%LOCALAPPDATA%/Programs/CorpusWorkbench`; an available source binary or explicit
+executable override retains priority. The installed Workbench needs no .NET SDK
+or source build.
+
 **Inspect and Generate Trie Models** validates NGTR v2/v3/v4 files, shows their size/budget, hashes, unigram/bigram/trigram counts and sample entries. Generation selects corpus files/directories, language, workers and byte budget (64 KiB by default), and runs the canonical generator in low-memory mode as a VS Code task. Common/adjacent spelling scoring uses the existing GBU CLI; full fuzzing and threshold regression are available through the desktop launchers. Heavy jobs run only when requested, and their progress appears in task terminals.
 
 **Remove offensive words** is checked by default in trie generation, Corpus

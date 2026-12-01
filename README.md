@@ -1,7 +1,8 @@
 # ESP-OS
 
-Release **0.9.6.1** packages the Windows VS Code installer and the companion
-LVGL UI Creator setup. Release packages contain installers only; source code,
+Release **0.9.6.1** packages the Windows VS Code installer, the companion
+LVGL UI Creator setup and Corpus Workbench setup. Both release pages include
+Corpus Workbench. Release packages contain installers only; source code,
 build logs, checksums and verification manifests are maintained separately.
 See [release packaging](ESPOS/tools/release/README.md).
 

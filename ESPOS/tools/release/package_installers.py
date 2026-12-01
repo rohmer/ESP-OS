@@ -73,6 +73,9 @@ def collect(version: str, installers: list[Path], output: Path, evidence: Path, 
         raise ValueError("Select at least one installer")
     sources = [path.absolute() for path in installers]
     names = [path.name for path in sources]
+    workbench = f"CorpusWorkbench-{version}-windows-x64-setup.exe"
+    if workbench not in names:
+        raise ValueError(f"Every release must include the Corpus Workbench installer: {workbench}")
     if len(set(name.casefold() for name in names)) != len(names):
         raise ValueError("Installer names must be unique")
     records = []

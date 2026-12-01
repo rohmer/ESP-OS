@@ -87,11 +87,21 @@ test('Desktop launch uses installed outputs with literal arguments and never inv
 test('Desktop launch builds only on request when a pinned source project has no binary', async t => {
   const root=await fixture(t); const project=await put(root,'third_party/AdvancedKeyboard/tools/CorpusWorkbench/CorpusWorkbench.csproj');
   assert.equal(await toolProject(root,'CorpusWorkbench'),project);
-  const plan=await desktopToolPlan(root,'workbench',undefined,'win32');
+  const plan=await desktopToolPlan(root,'workbench',undefined,'win32',path.join(root,'empty-local-app-data'));
   assert.deepEqual(plan.build?.args,['build',project,'-c','Release','--nologo']);
   assert.deepEqual(plan.args,['run','--no-build','--project',project,'-c','Release']);
   await assert.rejects(desktopToolPlan(root,'workbench',undefined,'linux'),/require Windows/);
   await assert.rejects(toolProject(root,'../outside'),/Invalid/);
+});
+
+test('Installed Corpus Workbench launches without a source build or .NET SDK', async t => {
+  const root = await fixture(t), localData = path.join(root, 'local-app-data');
+  const installed = await put(localData, 'Programs/CorpusWorkbench/CorpusWorkbench.exe');
+  const plan = await desktopToolPlan(root, 'workbench', undefined, 'win32', localData);
+  assert.equal(plan.executable, installed); assert.deepEqual(plan.args, []);
+  assert.equal(plan.cwd, path.dirname(installed)); assert.equal(plan.build, undefined);
+  const override = await put(root, 'custom/CorpusWorkbench.exe');
+  assert.equal((await desktopToolPlan(root, 'workbench', override, 'win32', localData)).executable, override);
 });
 test('Test discovery reuses library metadata and excludes firmware, uploads and duplicate native sources', async t => {
   const root=await fixture(t); const python=path.join(root,'SDK & Python/python.exe');

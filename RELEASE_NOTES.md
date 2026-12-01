@@ -15,6 +15,9 @@
   isolated tests declare their test-only peers.
 - Package actual installers only. Keep portable/source archives, build trees,
   logs, checksums and test reports outside the installer distribution.
+- Include the standalone Corpus Workbench installer in both project releases,
+  with its corpus collection, trie generation, fuzzer, GBU tester and keyboard
+  simulator tools. VS Code can open the installed Workbench without building it.
 
 The overall release and Git tags are **0.9.6.1**. VS Code requires SemVer, so its
 installer uses **0.9.6+1** internally while retaining **0.9.6.1** in its release

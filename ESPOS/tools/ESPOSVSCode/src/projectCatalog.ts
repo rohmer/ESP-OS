@@ -73,7 +73,8 @@ export async function toolProject(source: string, project: string): Promise<stri
   return undefined;
 }
 export interface DesktopPlan {executable: string; args: string[]; cwd: string; build?: {executable: string; args: string[]; cwd: string};}
-export async function desktopToolPlan(source: string, id: string, override?: string, platform = process.platform): Promise<DesktopPlan> {
+export async function desktopToolPlan(source: string, id: string, override?: string, platform = process.platform,
+  localApplicationData = process.env.LOCALAPPDATA): Promise<DesktopPlan> {
   const tool = desktopTools.find(item => item.id === id);
   if (!tool) {throw new Error('Unknown corpus/keyboard tool.');}
   if (override) {
@@ -95,6 +96,10 @@ export async function desktopToolPlan(source: string, id: string, override?: str
   }
   candidates.sort((a, b) => b.changed - a.changed || Number(b.release) - Number(a.release));
   if (candidates[0]) {return {executable: candidates[0].file, args: [], cwd: path.dirname(candidates[0].file)};}
+  if (id === 'workbench' && localApplicationData && path.isAbsolute(localApplicationData)) {
+    const installed = path.join(localApplicationData, 'Programs', 'CorpusWorkbench', 'CorpusWorkbench.exe');
+    if (await fileExists(installed)) {return {executable: installed, args: [], cwd: path.dirname(installed)};}
+  }
   if (!project) {throw new Error(`${tool.name} is missing. Initialize the project's pinned AdvancedKeyboard dependency or configure espos.desktopToolPaths.${id}.`);}
   return {executable: 'dotnet', args: ['run', '--no-build', '--project', project, '-c', 'Release'], cwd: path.dirname(project),
     build: {executable: 'dotnet', args: ['build', project, '-c', 'Release', '--nologo'], cwd: path.dirname(project)}};
