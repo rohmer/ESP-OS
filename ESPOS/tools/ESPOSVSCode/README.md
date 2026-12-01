@@ -4,7 +4,11 @@ Manage ESP-OS projects from a dedicated sidebar in **Visual Studio Code**. Confi
 
 ## Install locally
 
-The Windows x64 installer includes complete UI Creator, Trace Tools, Espressif QEMU and framebuffer viewer runtimes. Installing the VSIX installs QEMU inside the extension; it needs no separate download or system PATH change. The extension pack also includes Microsoft's C/C++ extension for the VS Code debugger. To build the installer from this directory, first build/stage UI Creator with `../LVGL_UI_Creator/ESPOSBundle/Build.ps1`, then run:
+Run **ESP-OS-0.9.6.2-windows-x64-setup.exe** to install the extension and Corpus Workbench automatically. Microsoft Visual Studio Code 1.95 or later must already be installed on Windows x64. Setup leaves running editors and QEMU sessions untouched.
+
+## Build the extension payload
+
+The Windows x64 installer includes complete UI Creator, Trace Tools, Espressif QEMU and framebuffer viewer runtimes. Installing the VSIX installs QEMU inside the extension; it needs no separate download or system PATH change. The extension pack also includes Microsoft's C/C++ extension for the VS Code debugger. To build the VSIX payload from this directory, first build/stage UI Creator with `../LVGL_UI_Creator/ESPOSBundle/Build.ps1`, then run:
 
 ```powershell
 ../ESPOSTrace/scripts/build.ps1
@@ -14,13 +18,13 @@ npm ci
 npm run package
 ```
 
-In VS Code 1.95 or later on Windows x64, run **Extensions: Install from VSIX…** and select `dist/esp-os-tools-0.7.0-win32-x64.vsix`. Alternatively:
+In VS Code 1.95 or later on Windows x64, run **Extensions: Install from VSIXâ€¦** and select `dist/esp-os-tools-0.9.6.2-win32-x64.vsix`. Alternatively:
 
 ```powershell
-code --install-extension .\dist\esp-os-tools-0.7.0-win32-x64.vsix
+code --install-extension .\dist\esp-os-tools-0.9.6.2-win32-x64.vsix
 ```
 
-This produces a local VSIX; it does not publish to the Visual Studio Marketplace. Node.js 22 is used to develop and test the extension. Installed users need VS Code to edit settings and open UI Creator or Trace Tools; firmware builds also require the ESP-OS toolchain. A separate Node.js installation or desktop-tools build is unnecessary for these installed tools. Other platforms can use the development sources with external matching runtimes; the binary installer currently targets Windows x64.
+This manual VSIX installation does not install Workbench; use the setup EXE for both applications. The build produces a local VSIX; it does not publish to the Visual Studio Marketplace. Node.js 22 is used to develop and test the extension. Installed users need VS Code to edit settings and open UI Creator or Trace Tools; firmware builds also require the ESP-OS toolchain. A separate Node.js installation or desktop-tools build is unnecessary for these installed tools. Other platforms can use the development sources with external matching runtimes; the binary installer currently targets Windows x64.
 
 Packaging copies only each staged runtime's manifest inventory, verifies every file's size and SHA-256, and retains original assets and notices. UI Creator lives under `runtime/ui-creator/windows-x64`; Trace Tools lives under `runtime/trace/windows-x64`; QEMU and its viewer live under `runtime/qemu/windows-x64`. Unlisted logs, sessions, flash images and retained old executables are excluded. Set `ESPOS_UI_RUNTIME_SOURCE`, `ESPOS_TRACE_RUNTIME_SOURCE` or `ESPOS_QEMU_RUNTIME_SOURCE` when packaging from another prepared Windows runtime directory. Packaging fails if a runtime is missing or incomplete.
 
@@ -112,7 +116,7 @@ Example workspace settings, using forward slashes on Windows:
 
 The embedded editor, UI Creator, Trace Tools, QEMU and its graphics viewer are included in the VSIX. Initial ESP-OS project creation, generated-project regeneration and **Open Desktop Project Creator** require a native Project Creator build; loading existing projects requires its `--load-project` support. The extension prefers its compatible build under `ESPOS/build/project-creator-vscode` when available, then searches the normal tool builds. Firmware builds and debugging use the selected ESP-IDF installation and its toolchain.
 
-**Open UI Designer** launches the installed UI Creator directly for both source and generated projects, with the selected directory as its receiving project. It requires no SDK or separate desktop Project Creator to open. Session state stays under the project's `.creator/ui/`, keeping the installed runtime unchanged. Existing exported designs reopen from `components/GeneratedUI/project.json`; **File → Send UI to ESP-OS** returns the design to that project. To run the returned UI, select the Full profile and enable LVGL in the embedded settings, then configure/build; generated projects also need regeneration to apply those settings. Opening the designer does not change them. The optional `espos.uiDesignerPath` setting overrides the installed executable; development launches can fall back to the source checkout's staged runtime.
+**Open UI Designer** launches the installed UI Creator directly for both source and generated projects, with the selected directory as its receiving project. It requires no SDK or separate desktop Project Creator to open. Session state stays under the project's `.creator/ui/`, keeping the installed runtime unchanged. Existing exported designs reopen from `components/GeneratedUI/project.json`; **File â†’ Send UI to ESP-OS** returns the design to that project. To run the returned UI, select the Full profile and enable LVGL in the embedded settings, then configure/build; generated projects also need regeneration to apply those settings. Opening the designer does not change them. The optional `espos.uiDesignerPath` setting overrides the installed executable; development launches can fall back to the source checkout's staged runtime.
 
 ## YAML editing and validation
 
@@ -181,9 +185,11 @@ Only explicit controls issue settings, update, reboot, scheduler or filesystem m
 
 **Open Corpus Tools** provides launchers for Corpus Workbench, Corpus Crawler, Wikipedia Corpus, NgramTrie UI, Keyboard Simulator, GBU Fuzzer and GBU Tester/Regression. They use existing saved settings/file selectors. These .NET tools come from the selected ESP-OS checkout and its pinned AdvancedKeyboard dependency; unlike QEMU/UI Creator/Trace, their binaries are not copied into the VSIX. A missing executable can be built from its available project when you explicitly launch it. Configure `espos.desktopToolPaths` for alternate built executables.
 
-Both project releases include a separate **Corpus Workbench setup** installer,
-containing the desktop tools and their runtime. After installing it, **Open
-Corpus Tools → Corpus Workbench** also detects the per-user installation under
+The ESP-OS Windows setup installs this extension and **Corpus Workbench**
+automatically. The LVGL UI Creator setup also installs the same shared Workbench.
+The raw VSIX is the extension payload and has no executable installation hook;
+use the ESP-OS setup for automatic Workbench installation. **Open
+Corpus Tools â†’ Corpus Workbench** also detects the per-user installation under
 `%LOCALAPPDATA%/Programs/CorpusWorkbench`; an available source binary or explicit
 executable override retains priority. The installed Workbench needs no .NET SDK
 or source build.

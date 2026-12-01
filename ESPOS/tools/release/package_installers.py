@@ -57,6 +57,26 @@ def validate_installer(path: Path, version: str) -> None:
         raise ValueError(f"Release packages accept installers only, not {path.name}")
 
 
+def verify_automatic_workbench(source: Path, parent: dict, workbench: dict, version: str) -> dict:
+    """The producer binds the parent bytes to the exact automatically run child."""
+    path = Path(str(source) + ".manifest.json")
+    if not path.is_file() or path.is_symlink():
+        raise ValueError(f"Missing automatic Workbench producer manifest: {path.name}")
+    metadata = json.loads(path.read_text(encoding="utf-8-sig"))
+    if not isinstance(metadata, dict):
+        raise ValueError("Invalid parent installer manifest")
+    if metadata.get("developmentFixture") is True or metadata.get("sourceDirty") is True:
+        raise ValueError("Development installer artifacts cannot be released")
+    own, child = metadata.get("installer"), metadata.get("corpusWorkbench")
+    if not isinstance(own, dict) or any(own.get(key) != parent[key] for key in ("file", "bytes", "sha256")):
+        raise ValueError("Parent installer bytes differ from the producer manifest")
+    if not isinstance(child, dict) or child.get("automaticInstall") is not True or child.get("version") != version:
+        raise ValueError("Parent installer must install Corpus Workbench automatically")
+    if any(child.get(key) != workbench[key] for key in ("file", "bytes", "sha256")):
+        raise ValueError("Bundled Workbench differs from the standalone release installer")
+    return metadata
+
+
 def collect(version: str, installers: list[Path], output: Path, evidence: Path, archive: Path | None = None) -> dict:
     if not re.fullmatch(r"\d+\.\d+\.\d+(?:\.\d+)?", version):
         raise ValueError("Use a three- or four-part numeric release version")
@@ -81,7 +101,14 @@ def collect(version: str, installers: list[Path], output: Path, evidence: Path, 
     records = []
     for source in sources:
         validate_installer(source, version)
+        if source.suffix.lower() == ".vsix":
+            raise ValueError("Publish the ESP-OS setup with automatic Workbench installation; keep its raw VSIX inside that setup")
         records.append({"file": source.name, "bytes": source.stat().st_size, "sha256": digest(source)})
+    workbench_record = next(record for record in records if record["file"] == workbench)
+    producers = {}
+    for source, record in zip(sources, records):
+        if source.name.startswith(("ESP-OS-", "LVGL-UI-Creator-")) and source.name.endswith("-setup.exe"):
+            producers[source.name] = verify_automatic_workbench(source, record, workbench_record, version)
     if output.exists():
         if not output.is_dir() or output.is_symlink():
             raise ValueError("Installer output must be a direct directory")
@@ -106,8 +133,11 @@ def collect(version: str, installers: list[Path], output: Path, evidence: Path, 
                 temporary.replace(destination)
             finally:
                 temporary.unlink(missing_ok=True)
-    manifest = {"version": version, "packages": records, "installers_only": True}
+    manifest = {"version": version, "packages": records, "installers_only": True,
+                "automatic_workbench_installers": sorted(producers)}
     evidence.mkdir(parents=True, exist_ok=True)
+    for name, producer in producers.items():
+        (evidence / (name + ".manifest.json")).write_text(json.dumps(producer, indent=2) + "\n", encoding="utf-8")
     (evidence / "release.json").write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
     (evidence / "SHA256SUMS").write_text("".join(f"{item['sha256']}  {item['file']}\n" for item in records), encoding="ascii")
     if archive is not None:

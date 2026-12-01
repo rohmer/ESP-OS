@@ -4,8 +4,8 @@
 IDI_ESPOS_PROJECT_CREATOR ICON "espos-project-creator.ico"
 
 VS_VERSION_INFO VERSIONINFO
-FILEVERSION 0,9,6,1
-PRODUCTVERSION 0,9,6,1
+FILEVERSION 0,9,6,2
+PRODUCTVERSION 0,9,6,2
 FILEFLAGSMASK VS_FFI_FILEFLAGSMASK
 FILEFLAGS 0
 FILEOS VOS_NT_WINDOWS32
@@ -17,11 +17,11 @@ BEGIN
         BLOCK "040904B0"
         BEGIN
             VALUE "FileDescription", "ESP-OS Project Creator"
-            VALUE "FileVersion", "0.9.6.1"
+            VALUE "FileVersion", "0.9.6.2"
             VALUE "InternalName", "ESPOSProjectCreator"
             VALUE "OriginalFilename", "ESPOSProjectCreator.exe"
             VALUE "ProductName", "ESP-OS"
-            VALUE "ProductVersion", "0.9.6.1"
+            VALUE "ProductVersion", "0.9.6.2"
         END
     END
     BLOCK "VarFileInfo"

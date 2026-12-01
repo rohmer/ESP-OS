@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.9.6.2
+
+- Add a Windows ESP-OS setup that automatically installs Corpus Workbench and the VS Code extension.
+- Bundle Corpus Workbench into the LVGL UI Creator setup and check child-installer failures.
+- Keep the shared Workbench and VS Code extension installed when removing a parent setup.
+
 ## 0.9.6.1
 
 - Package ESP-OS release 0.9.6.1 with the updated LVGL UI Creator and canonical AdvancedKeyboard dependency.

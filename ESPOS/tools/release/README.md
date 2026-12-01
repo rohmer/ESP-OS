@@ -1,38 +1,55 @@
 # Installer-only releases
 
 The repository's `VERSION` and ESP-IDF's `ESPOS/version.txt` identify the overall
-release. Version 0.9.6.1 uses VS Code SemVer 0.9.6+1 internally; the VSIX filename
+release. Version 0.9.6.2 uses VS Code SemVer 0.9.6+2 internally; the VSIX filename
 and `esposRelease` metadata retain the four-part release number.
 
-Build the VS Code installer with `npm run package` in `tools/ESPOSVSCode`. Build
-the native LVGL UI Creator setup with its `Packaging/BuildInstaller.ps1` from a
-verified, matching-architecture payload. These are actual installers; a portable
-application archive is not a substitute for a setup executable.
+Both primary Windows setup executables bundle and automatically run the same
+Corpus Workbench installer. There is no separate download or manual installation
+step. The ESP-OS setup also installs the bundled VSIX using an existing VS Code
+CLI. It checks for VS Code before modifying the machine. A raw VSIX cannot run
+an executable installation hook and is an internal setup payload.
 
-Every release must include the standalone Corpus Workbench setup, built from
-the pinned AdvancedKeyboard repository's Corpus Workbench packaging script. It
-installs the application and its supporting tools without requiring a .NET SDK.
-Attach the same Workbench installer to both the ESP-OS and LVGL UI Creator
-release pages. Collect only the selected, versioned installers:
+Build in this order:
+
+1. Build the pinned AdvancedKeyboard repository's self-contained Workbench setup
+   using `tools/CorpusWorkbench/Packaging/build_installer.py`. Retain its producer
+   manifest and SHA-256 sidecar outside the final distribution.
+2. Build the latest Creator runtime and the VSIX with `npm run package` in
+   `tools/ESPOSVSCode`.
+3. Build the ESP-OS setup using [ESPOSSetup](ESPOSSetup/README.md), providing that
+   exact VSIX and Workbench setup.
+4. Build the native Creator setup with its `Packaging/BuildInstaller.ps1`, passing
+   the same `-CorpusWorkbenchInstaller` path and verified application payload.
+
+Parent builders record `installer` and `corpusWorkbench` identities in adjacent
+producer manifests, including `automaticInstall: true`. The release collector
+verifies both parent hashes and the exact bundled Workbench hash before copying
+anything. A raw VSIX, missing producer evidence, mismatched child or disabled
+automatic installation is rejected. Parent uninstallers leave shared Workbench,
+VS Code extensions, corpora and preferences intact.
+
+Collect the three actual installers (the following paths show a release layout):
 
 ```powershell
-python ESPOS/tools/release/package_installers.py --version 0.9.6.1 `
-  --installer ESPOS/tools/ESPOSVSCode/dist/esp-os-tools-0.9.6.1-win32-x64.vsix `
-  --installer build/releases/0.9.6.1/creator/LVGL-UI-Creator-0.9.6.1-windows-x64-setup.exe `
-  --installer build/releases/0.9.6.1/workbench/CorpusWorkbench-0.9.6.1-windows-x64-setup.exe `
-  --output build/releases/0.9.6.1/installers `
-  --evidence build/releases/0.9.6.1/evidence `
-  --archive build/releases/0.9.6.1/ESP-OS-and-LVGL-UI-Creator-0.9.6.1-installers.zip
+python ESPOS/tools/release/package_installers.py --version 0.9.6.2 `
+  --installer build/releases/0.9.6.2/espos/ESP-OS-0.9.6.2-windows-x64-setup.exe `
+  --installer build/releases/0.9.6.2/creator/LVGL-UI-Creator-0.9.6.2-windows-x64-setup.exe `
+  --installer build/releases/0.9.6.2/workbench/CorpusWorkbench-0.9.6.2-windows-x64-setup.exe `
+  --output build/releases/0.9.6.2/installers `
+  --evidence build/releases/0.9.6.2/evidence `
+  --archive build/releases/0.9.6.2/ESP-OS-and-LVGL-UI-Creator-0.9.6.2-installers.zip
 ```
 
-The distribution directory and optional ZIP contain only the installers. SHA-256
-checksums, manifests, build logs and test evidence stay in a separate directory.
-The collector validates installer formats and versions, rejects extra/stale
-files, and preserves existing files when validation fails. Publish the actual
-installers as GitHub release assets; retain evidence separately. Build products
-are excluded from source commits.
+The distribution directory and optional ZIP contain only the installers.
+Checksums, producer manifests, logs and test evidence remain in a separate
+directory. Attach each primary setup and the same standalone Workbench setup to
+its respective GitHub release page. Generated binaries are not source commits.
+Previously published 0.9.6.1 installers remain unchanged.
 
-Run package checks with:
+Tests must use isolated prefixes and VS Code extension/user-data directories.
+They never install into the user's production Workbench or modify its VS Code
+installation. Run the collector checks with:
 
 ```powershell
 python -m unittest discover -s ESPOS/tools/release -p test_*.py -v
