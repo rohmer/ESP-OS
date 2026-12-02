@@ -26,6 +26,7 @@ class InstallerPackageTests(unittest.TestCase):
             archive.writestr("extension/package.json", json.dumps({"version": "0.9.6+2", "esposRelease": "0.9.6.2"}))
         def record(path):
             return {"file": path.name, "bytes": path.stat().st_size, "sha256": hashlib.sha256(path.read_bytes()).hexdigest()}
+        self.record = record
         self.child = {**record(self.workbench), "version": "0.9.6.2", "automaticInstall": True}
         for parent in [self.setup, self.extension]:
             Path(str(parent) + ".manifest.json").write_text(json.dumps({"installer": record(parent), "corpusWorkbench": self.child}))
@@ -99,6 +100,63 @@ class InstallerPackageTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "ESP-OS setup"):
             collect("0.9.6.2", [self.raw_vsix, self.workbench], self.root / "installers", self.root / "evidence")
         self.assertFalse((self.root / "installers").exists())
+
+    def x86_installers(self):
+        workbench = self.root / "CorpusWorkbench-0.9.6.2-windows-x86-setup.exe"
+        workbench.write_bytes(self.workbench.read_bytes() + b"x86 Workbench")
+        child = {**self.record(workbench), "version": "0.9.6.2", "automaticInstall": True,
+                 "architecture": "x86", "runtimeIdentifier": "win-x86"}
+        setup = self.root / "LVGL-UI-Creator-0.9.6.2-windows-x86-setup.exe"
+        setup.write_bytes(self.setup.read_bytes() + b"x86 Creator")
+        producer = {"installer": self.record(setup), "architecture": "x86", "corpusWorkbench": child}
+        Path(str(setup) + ".manifest.json").write_text(json.dumps(producer))
+        return setup, workbench, producer
+
+    def test_each_architecture_selects_its_own_automatically_installed_workbench(self):
+        setup_x86, workbench_x86, _ = self.x86_installers()
+        installers = [self.setup, self.extension, self.workbench, setup_x86, workbench_x86]
+        result = collect("0.9.6.2", installers, self.root / "installers", self.root / "evidence")
+        self.assertEqual({item["file"] for item in result["packages"]}, {path.name for path in installers})
+        self.assertEqual(result["automatic_workbench_installers"], sorted([self.setup.name, self.extension.name, setup_x86.name]))
+
+    def test_x86_parent_requires_x86_child_and_x64_remains_mandatory(self):
+        setup_x86, workbench_x86, _ = self.x86_installers()
+        with self.assertRaisesRegex(ValueError, "matching x86 Corpus Workbench"):
+            collect("0.9.6.2", [setup_x86, self.workbench], self.root / "installers", self.root / "evidence")
+        with self.assertRaisesRegex(ValueError, "Every release must include"):
+            collect("0.9.6.2", [setup_x86, workbench_x86], self.root / "installers", self.root / "evidence")
+        self.assertFalse((self.root / "installers").exists())
+
+    def test_x86_parent_rejects_x64_child_and_mismatched_declared_architecture(self):
+        setup_x86, workbench_x86, producer = self.x86_installers()
+        sidecar = Path(str(setup_x86) + ".manifest.json")
+        for changed in [{**producer, "corpusWorkbench": self.child},
+                        {**producer, "architecture": "x64"},
+                        {**producer, "runtimeIdentifier": "win-x64"},
+                        {**producer, "corpusWorkbench": {**producer["corpusWorkbench"], "runtimeIdentifier": "win-x64"}},
+                        {**producer, "corpusWorkbench": {**producer["corpusWorkbench"], "sha256": "0" * 64}},
+                        {**producer, "corpusWorkbench": {**producer["corpusWorkbench"], "automaticInstall": False}}]:
+            sidecar.write_text(json.dumps(changed))
+            with self.subTest(producer=changed), self.assertRaises(ValueError):
+                collect("0.9.6.2", [setup_x86, workbench_x86, self.workbench], self.root / "installers", self.root / "evidence")
+            self.assertFalse((self.root / "installers").exists())
+
+    def test_combined_parent_requires_and_verifies_both_children(self):
+        _, workbench_x86, producer_x86 = self.x86_installers()
+        setup = self.root / "LVGL-UI-Creator-0.9.6.2-windows-setup.exe"
+        setup.write_bytes(self.setup.read_bytes() + b"combined Creator")
+        producer = {"installer": self.record(setup), "architecture": "combined", "corpusWorkbench": self.child,
+                    "corpusWorkbenches": {"x64": self.child, "x86": producer_x86["corpusWorkbench"]}}
+        sidecar = Path(str(setup) + ".manifest.json")
+        sidecar.write_text(json.dumps(producer))
+        with self.assertRaisesRegex(ValueError, "matching x86 Corpus Workbench"):
+            collect("0.9.6.2", [setup, self.workbench], self.root / "installers", self.root / "evidence")
+        collect("0.9.6.2", [setup, self.workbench, workbench_x86], self.root / "installers", self.root / "evidence")
+        producer["corpusWorkbenches"]["x86"]["automaticInstall"] = False
+        sidecar.write_text(json.dumps(producer))
+        with self.assertRaisesRegex(ValueError, "automatically"):
+            collect("0.9.6.2", [setup, self.workbench, workbench_x86], self.root / "other", self.root / "evidence")
+        self.assertFalse((self.root / "other").exists())
 
 
 if __name__ == "__main__":

@@ -1,8 +1,10 @@
 # ESP-OS
 
-Release **0.9.6.2** provides Windows setup installers for ESP-OS Tools and
-LVGL UI Creator. Both automatically install Corpus Workbench. The ESP-OS setup
-also installs its VS Code extension; VS Code must already be installed.
+Release **0.9.6.3** provides the ESP-OS Tools Windows setup and LVGL UI Creator
+installers for Windows x64/x86 and Linux x64/ARM64. Windows parent setups
+automatically install their matching Corpus Workbench. The ESP-OS setup also
+installs its VS Code extension; VS Code must already be installed. Linux Creator
+packages include the native corpus/model tools and device SDKs.
 Release packages contain installers only; source code,
 build logs, checksums and verification manifests are maintained separately.
 See [release packaging](ESPOS/tools/release/README.md).

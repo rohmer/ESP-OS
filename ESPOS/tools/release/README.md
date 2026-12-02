@@ -1,7 +1,7 @@
 # Installer-only releases
 
 The repository's `VERSION` and ESP-IDF's `ESPOS/version.txt` identify the overall
-release. Version 0.9.6.2 uses VS Code SemVer 0.9.6+2 internally; the VSIX filename
+release. Version 0.9.6.3 uses VS Code SemVer 0.9.6+3 internally; the VSIX filename
 and `esposRelease` metadata retain the four-part release number.
 
 Both primary Windows setup executables bundle and automatically run the same
@@ -32,16 +32,21 @@ VS Code extensions, corpora and preferences intact.
 Collect the three actual installers (the following paths show a release layout):
 
 ```powershell
-python ESPOS/tools/release/package_installers.py --version 0.9.6.2 `
-  --installer build/releases/0.9.6.2/espos/ESP-OS-0.9.6.2-windows-x64-setup.exe `
-  --installer build/releases/0.9.6.2/creator/LVGL-UI-Creator-0.9.6.2-windows-x64-setup.exe `
-  --installer build/releases/0.9.6.2/workbench/CorpusWorkbench-0.9.6.2-windows-x64-setup.exe `
-  --output build/releases/0.9.6.2/installers `
-  --evidence build/releases/0.9.6.2/evidence `
-  --archive build/releases/0.9.6.2/ESP-OS-and-LVGL-UI-Creator-0.9.6.2-installers.zip
+python ESPOS/tools/release/package_installers.py --version 0.9.6.3 `
+  --installer build/releases/0.9.6.3/espos/ESP-OS-0.9.6.3-windows-x64-setup.exe `
+  --installer build/releases/0.9.6.3/creator/LVGL-UI-Creator-0.9.6.3-windows-x64-setup.exe `
+  --installer build/releases/0.9.6.3/workbench/CorpusWorkbench-0.9.6.3-windows-x64-setup.exe `
+  --output build/releases/0.9.6.3/installers `
+  --evidence build/releases/0.9.6.3/evidence `
+  --archive build/releases/0.9.6.3/ESP-OS-and-LVGL-UI-Creator-0.9.6.3-installers.zip
 ```
 
 The distribution directory and optional ZIP contain only the installers.
+When including a Windows x86 Creator setup, also include the matching x86
+Corpus Workbench setup. The collector verifies each parent's architecture and
+requires its exact automatically installed child; x64 Workbench remains a
+required release asset. Linux x64 and ARM64 Creator DEBs may be collected in the
+same installer-only distribution.
 Checksums, producer manifests, logs and test evidence remain in a separate
 directory. Attach each primary setup and the same standalone Workbench setup to
 its respective GitHub release page. Generated binaries are not source commits.

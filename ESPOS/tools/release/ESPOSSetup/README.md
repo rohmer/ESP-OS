@@ -15,7 +15,7 @@ standalone Workbench asset, rather than trusting a dependency directory name.
 
 ## Installation
 
-Run `ESP-OS-0.9.6.2-windows-x64-setup.exe`. The defaults are:
+Run `ESP-OS-0.9.6.3-windows-x64-setup.exe`. The defaults are:
 
 | Component | Per-user location |
 | --- | --- |
@@ -46,9 +46,9 @@ Use Python 3.11+ on Windows with NSIS 3.11. Pass the verified NSIS compiler path
 
 ```powershell
 python tools/release/ESPOSSetup/build_installer.py `
-  --version 0.9.6.2 `
-  --vsix tools/ESPOSVSCode/dist/esp-os-tools-0.9.6.2-win32-x64.vsix `
-  --corpus-workbench-installer third_party/AdvancedKeyboard/build/release-0.9.6.2/packages/CorpusWorkbench-0.9.6.2-windows-x64-setup.exe `
+  --version 0.9.6.3 `
+  --vsix tools/ESPOSVSCode/dist/esp-os-tools-0.9.6.3-win32-x64.vsix `
+  --corpus-workbench-installer third_party/AdvancedKeyboard/build/release-0.9.6.3/packages/CorpusWorkbench-0.9.6.3-windows-x64-setup.exe `
   --nsis C:\tools\nsis-3.11\makensis.exe
 ```
 
@@ -69,7 +69,7 @@ wrapper remains a real executable installer; it is not a renamed archive.
 ```powershell
 python -m unittest discover -s tools/release/ESPOSSetup -p test_*.py
 python tools/release/ESPOSSetup/TestInstaller.py `
-  --installer C:\absolute\path\ESP-OS-0.9.6.2-windows-x64-setup.exe `
+  --installer C:\absolute\path\ESP-OS-0.9.6.3-windows-x64-setup.exe `
   --code-cli "$env:LOCALAPPDATA\Programs\Microsoft VS Code\bin\code.cmd"
 ```
 

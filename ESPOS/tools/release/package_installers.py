@@ -57,7 +57,7 @@ def validate_installer(path: Path, version: str) -> None:
         raise ValueError(f"Release packages accept installers only, not {path.name}")
 
 
-def verify_automatic_workbench(source: Path, parent: dict, workbench: dict, version: str) -> dict:
+def verify_automatic_workbench(source: Path, parent: dict, workbenches: dict[str, dict], version: str) -> dict:
     """The producer binds the parent bytes to the exact automatically run child."""
     path = Path(str(source) + ".manifest.json")
     if not path.is_file() or path.is_symlink():
@@ -70,10 +70,37 @@ def verify_automatic_workbench(source: Path, parent: dict, workbench: dict, vers
     own, child = metadata.get("installer"), metadata.get("corpusWorkbench")
     if not isinstance(own, dict) or any(own.get(key) != parent[key] for key in ("file", "bytes", "sha256")):
         raise ValueError("Parent installer bytes differ from the producer manifest")
-    if not isinstance(child, dict) or child.get("automaticInstall") is not True or child.get("version") != version:
-        raise ValueError("Parent installer must install Corpus Workbench automatically")
-    if any(child.get(key) != workbench[key] for key in ("file", "bytes", "sha256")):
-        raise ValueError("Bundled Workbench differs from the standalone release installer")
+    filename_architecture = re.search(r"-windows-(x64|x86)-setup\.exe$", source.name)
+    architecture = filename_architecture[1] if filename_architecture else None
+    declared_architecture = metadata.get("architecture")
+    runtime_architecture = {"win-x64": "x64", "win-x86": "x86"}.get(metadata.get("runtimeIdentifier"))
+    if declared_architecture == "combined" and source.name == f"LVGL-UI-Creator-{version}-windows-setup.exe":
+        selected = ("x64", "x86")
+        children = metadata.get("corpusWorkbenches")
+        if not isinstance(children, dict):
+            raise ValueError("Combined installer must identify both bundled Corpus Workbench installers")
+    else:
+        architecture = architecture or declared_architecture or runtime_architecture
+        if architecture not in ("x64", "x86"):
+            raise ValueError("Parent installer must identify its Windows architecture")
+        if (declared_architecture is not None and declared_architecture != architecture
+                or metadata.get("runtimeIdentifier") is not None and runtime_architecture != architecture):
+            raise ValueError("Parent installer architecture differs from its producer manifest")
+        selected, children = (architecture,), {architecture: child}
+    for child_architecture in selected:
+        workbench = workbenches.get(child_architecture)
+        if workbench is None:
+            raise ValueError(f"Parent installer requires the matching {child_architecture} Corpus Workbench installer")
+        candidate = children.get(child_architecture)
+        if not isinstance(candidate, dict) or candidate.get("automaticInstall") is not True or candidate.get("version") != version:
+            raise ValueError("Parent installer must install Corpus Workbench automatically")
+        if (candidate.get("architecture", child_architecture) != child_architecture
+                or candidate.get("runtimeIdentifier", "win-" + child_architecture) != "win-" + child_architecture):
+            raise ValueError("Bundled Workbench architecture differs from the parent installer")
+        if any(candidate.get(key) != workbench[key] for key in ("file", "bytes", "sha256")):
+            raise ValueError("Bundled Workbench differs from the standalone release installer")
+    if len(selected) > 1 and child != children.get("x64"):
+        raise ValueError("Combined installer default Corpus Workbench must match its x64 child")
     return metadata
 
 
@@ -104,11 +131,12 @@ def collect(version: str, installers: list[Path], output: Path, evidence: Path, 
         if source.suffix.lower() == ".vsix":
             raise ValueError("Publish the ESP-OS setup with automatic Workbench installation; keep its raw VSIX inside that setup")
         records.append({"file": source.name, "bytes": source.stat().st_size, "sha256": digest(source)})
-    workbench_record = next(record for record in records if record["file"] == workbench)
+    workbench_records = {architecture: record for architecture in ("x64", "x86") for record in records
+                         if record["file"] == f"CorpusWorkbench-{version}-windows-{architecture}-setup.exe"}
     producers = {}
     for source, record in zip(sources, records):
         if source.name.startswith(("ESP-OS-", "LVGL-UI-Creator-")) and source.name.endswith("-setup.exe"):
-            producers[source.name] = verify_automatic_workbench(source, record, workbench_record, version)
+            producers[source.name] = verify_automatic_workbench(source, record, workbench_records, version)
     if output.exists():
         if not output.is_dir() or output.is_symlink():
             raise ValueError("Installer output must be a direct directory")
