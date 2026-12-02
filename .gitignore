@@ -36,3 +36,4 @@
 **/sdkconfig.old
 **/CMakeUserPresets.json
 /ESPOS/.vscode/settings.json
+/.vscode/settings.json

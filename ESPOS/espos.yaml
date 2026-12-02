@@ -3,7 +3,7 @@ espos:
   profile: minimal
 
 wifi:
-  enabled: false
+  enabled: true
 
 lvgl:
   enabled: false
@@ -14,9 +14,9 @@ trace:
   stream: false
 
 libraries:
-  task_scheduler: false
+  task_scheduler: true
   grasp: true
-  vault: false
+  vault: true
   amqp: false
   coap: false
   dds: false
@@ -120,3 +120,5 @@ services:
     max_bytes: 262144
     max_records: 256
     retry_ms: 1000
+sntp:
+  enabled: true

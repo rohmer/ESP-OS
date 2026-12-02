@@ -27,6 +27,17 @@ firmware and a None option. Arabic and Urdu enable RTL by default; the checkbox
 can override this. Enter commits and dismisses the keyboard; X dismisses it.
 Selecting a bound textarea reopens the keyboard and keeps that field visible.
 
+The **Highlight misspelled words** checkbox marks words absent from the selected
+trie with a red squiggly underline. It is off by default, requires a prediction
+trie and is suppressed for password and numeric fields. Tap a misspelled word,
+place the cursor within it, then tap a suggestion to replace the whole word.
+This works in externally bound fields as well as the demo editor.
+
+Autocorrect defaults to **90%** confidence. A qualifying top correction appears
+in bold; pressing Space accepts it. Configure a different threshold through
+`lv_advanced_keyboard_set_autocorrect_threshold(keyboard, 0.90)`. The spellcheck
+checkbox is independent of whether automatic correction is enabled.
+
 Every target independently supports unrestricted **Alpha Numeric** (default),
 **Upper case**, **Lower case** and **Numeric** input. Configure fields with
 `lv_advanced_keyboard_set_textarea_input_mode(field, mode)` and the constants
@@ -131,7 +142,7 @@ Native placement/failure tests are in `tests/display_buffers`.
 
 In LVGL UI Creator, select **Project** above **Screens**, then enable
 **Advanced Keyboard** in the Properties panel. Language, prediction trie,
-autocorrect, right-to-left display and appearance are configured once for the
+spellcheck, autocorrect confidence, right-to-left display and appearance are configured once for the
 whole project. Individual text fields retain their input-mode restrictions.
 
 The editor does not add a visible keyboard to the design or widget palette.
@@ -164,6 +175,8 @@ lv_advanced_keyboard_bind_textarea(keyboard, second_field);
 lv_advanced_keyboard_set_language(keyboard, "zh-CN");
 espos::keyboard::bundled::Apply(keyboard, "zh-CN", 16);
 lv_advanced_keyboard_set_autocorrect(keyboard, true);
+lv_advanced_keyboard_set_autocorrect_threshold(keyboard, 0.90);
+lv_advanced_keyboard_set_spellcheck(keyboard, true);
 ```
 
 Run these calls on the LVGL thread. Textareas and custom lookup contexts are
@@ -202,7 +215,7 @@ Actual LVGL and shared-keyboard tests/bitmap previews are documented in
 
 `#include "espos_keyboard/TypingView.h"` remains source compatible for consumers
 of the `Keyboard` component. Existing factories create an owned textarea plus
-language, trie-size, RTL and optional orientation controls. Access the portable
+language, trie-size, RTL, spellcheck and optional orientation controls. Access the portable
 C facade with `typing_view_advanced_keyboard(view)` to bind more textareas or use
 other advanced settings; `set_typing_view_editor(view, field)` switches targets.
 The raw layout-level `create_en_us_keyboard` API is still available.
